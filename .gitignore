@@ -1,0 +1,17 @@
+# gizli
+.env
+persona/efecan.md
+persona/ornekler.md
+
+# ses kayıtları / transkriptler (özel veri)
+kayitlar/
+*.wav
+*.flac
+*.mp3
+*.ogg
+
+# python
+.venv/
+.venv2/
+__pycache__/
+*.pyc

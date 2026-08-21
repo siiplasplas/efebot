@@ -1,0 +1,10 @@
+# Discord ses alımı DAVE (E2EE) uyumlu: py-cord PR #3159 + davey
+py-cord[voice] @ git+https://github.com/Pycord-Development/pycord@refs/pull/3159/head
+davey>=0.1.6
+anthropic>=0.60
+elevenlabs>=2.0
+groq>=0.30
+python-dotenv
+numpy
+soundfile
+faster-whisper   # sadece STT_BACKEND=local veya transcribe/make_clip için (VAD)
