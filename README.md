@@ -84,9 +84,9 @@ python -m venv .venv2
 3. `python make_clip.py recordings/<person>.flac` → a clean 2-minute sample for
    an ElevenLabs Instant Clone.
 4. `python build_examples.py` → pulls real lines out of the transcript into
-   `persona/ornek_havuzu.json`, filtered for quality by Claude.
+   `persona/example_pool.json`, filtered for quality by Claude.
    **This is the thing that breaks repetition.**
-5. Copy `persona/ornek_persona.md` and fill it in as your own persona file.
+5. Copy `persona/example_persona.md` and fill it in as your own persona file.
 6. Add hand-written correction examples for tone — as style, not as sentences
    to be copied.
 
@@ -103,7 +103,7 @@ Instead:
 - The prompt states plainly that the examples are a style signal, not lines to
   reuse.
 
-The prompt logic lives in `brain.py`. `bot2.py` (voice) and `test_chat.py`
+The prompt logic lives in `brain.py`. `bot.py` (voice) and `test_chat.py`
 (text) share the same brain, so what you test in a terminal is what you hear in
 voice.
 
@@ -112,7 +112,7 @@ voice.
 ## Running
 
 ```bash
-.venv2\Scripts\python bot2.py
+.venv2\Scripts\python bot.py
 ```
 
 - The bot joins when an owner joins voice and leaves when they do (`AUTO_JOIN=1`).
@@ -185,10 +185,10 @@ Roughly, for two weeks of use by a friend group:
 
 While the bot listens it keeps two recordings at once:
 
-1. **Sentence clips** (`kayit.py`) — each sentence as its own opus file plus a
-   `kayit.jsonl` line (who, what, how long). For auditing Whisper and growing
+1. **Sentence clips** (`recorder.py`) — each sentence as its own opus file plus a
+   `sentences.jsonl` line (who, what, how long). For auditing Whisper and growing
    the example pool.
-2. **Studio recording** (`studyo.py`) — **every packet** in the channel, one
+2. **Studio recording** (`studio.py`) — **every packet** in the channel, one
    track per person, gapless and time-aligned. This is the source for songs and
    samples. Unlike the sentence clips it keeps silence, laughter, breathing,
    people talking over each other, and **singing** — the audio is kept even
@@ -196,17 +196,25 @@ While the bot listens it keeps two recordings at once:
 
 ```
 sessions/2026-08-26_2130/
-    kayit.jsonl        per sentence: who, text, seconds, offset  <- offset into the studio track
-    ses/0001_Alex.opus
-    studyo/1-Alex.flac   2-Sam.flac   karisim.ogg   parcalar.json
+    sentences.jsonl                per sentence: who, text, seconds, offset
+    ses/0001_Alex.opus             sentence clips
+    studyo/1-Alex.flac  2-Sam.flac one gapless track per person
+    studyo/karisim.ogg             optional mixdown
 ```
 
-The `ofs` + `sn` fields in `kayit.jsonl` let you cut the lossless version of
+> Working folders are `audio/`, `recordings/`, `sessions/` and `video/`. An
+> installation that still has the older Turkish folders (`sesler/`,
+> `kayitlar/`, `oturumlar/`, `videolar/`) keeps using them, so existing
+> recordings do not become invisible; the same goes for the old
+> `kayit.jsonl` inside a session. Point any of them elsewhere with
+> `AUDIO_DIR`, `RECORDINGS_DIR`, `SESSIONS_DIR`, `VIDEO_DIR`.
+
+The `ofs` + `sn` fields in `sentences.jsonl` let you cut the lossless version of
 that line straight out of the stem:
 
 ```python
-import studyo
-studyo.kes("2026-08-26_2130", "1-Alex.flac", 12.4, 3.0)   # -> studyo/kesitler/*.wav
+import studio
+studio.kes("2026-08-26_2130", "1-Alex.flac", 12.4, 3.0)   # -> studyo/kesitler/*.wav
 ```
 
 From Discord, `!rec` reports status (duration, track count, MB) and `!rec stop`
@@ -227,20 +235,22 @@ second.
 
 | File | What it is |
 |---|---|
-| `bot2.py` | the bot (py-cord). `bot.py` is the old discord.py version — it cannot hear anything under DAVE; kept for reference |
+| `bot.py` | the bot itself (py-cord) |
 | `brain.py` | persona + rotating examples + repetition guard + the Claude call (shared by bot and test) |
 | `panel.py`, `panel_ui.html` | control panel, served in the bot's own process |
-| `ayarlar.py` | live settings: `.env` defaults, overridden by the panel, stored in SQLite |
-| `depo.py` | SQLite store — history, cost, setting changes, measurements |
-| `egitim.py` | training room: scenes, scoring, preference pairs |
-| `build_examples.py` | transcript → `persona/ornek_havuzu.json` example pool |
+| `settings.py`, `settings_en.py` | live settings: `.env` defaults, overridden by the panel, stored in SQLite; the second file holds the English labels |
+| `paths.py` | where the working folders live, in one place |
+| `store.py` | SQLite store — history, cost, setting changes, measurements |
+| `training.py` | training room: scenes, scoring, preference pairs |
+| `build_examples.py` | transcript → `persona/example_pool.json` example pool |
 | `stt.py` | Groq / local faster-whisper, with a hallucination filter |
-| `ses.py` | the sound library: uploads, clips cut from recordings, audio from links |
-| `kayit.py` | session recording: sentence clips + `kayit.jsonl` + pool candidates |
-| `studyo.py` | gapless, per-person, time-aligned multitrack recording |
-| `muzik/` | the song engine — synthesis and audio processing over the studio stems |
+| `audio.py` | the sound library: uploads, clips cut from recordings, audio from links |
+| `recorder.py` | session recording: sentence clips + `sentences.jsonl` + pool candidates |
+| `studio.py` | gapless, per-person, time-aligned multitrack recording |
+| `music/` | the song engine — synthesis and audio processing over the studio stems |
 | `demo_panel.py` | runs the panel on synthetic data, no Discord and no API keys |
 | `screenshots.py` | generates the screenshots in this README |
+| `transcribe.py`, `make_clip.py` | turning raw recordings into a transcript and a clone sample |
 | `persona/` | personality files (the real ones stay out of git) |
 
 ---
@@ -253,8 +263,8 @@ there deliberately:
 - `.env*` — every one of them. A hand-made `.env.yedek` holds real keys too.
 - `persona/*` except the example — the pool is built from one person's actual
   speech.
-- `efebot.db`, `kayitlar/`, `oturumlar/`, `sesler/`, `videolar/` — recordings,
-  transcripts, generated audio.
+- `efebot.db`, `recordings/`, `sessions/`, `audio/`, `video/` (and their older
+  Turkish names) — recordings, transcripts, generated audio.
 
 `demo_panel.py` points the database and every media folder at a temporary
 directory, so a demo or a screenshot can never reach into real data.

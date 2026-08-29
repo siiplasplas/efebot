@@ -4,7 +4,7 @@ Canlı ayar katmanı — botu yeniden başlatmadan davranışını değiştirmek
 Katman sırası:  .env (varsayılan)  ->  SQLite (panelden yapılan değişiklik)
 
 Kullanım:
-    from ayarlar import A, ayarla
+    from settings import A, ayarla
     A.SILENCE_SEC              # her okumada güncel değer
     ayarla("SILENCE_SEC", 0.6, kaynak="panel")
 
@@ -26,8 +26,8 @@ from typing import Any, Callable
 
 from dotenv import load_dotenv
 
-import ayarlar_en
-import depo
+import settings_en
+import store
 
 load_dotenv(override=True)
 log = logging.getLogger("efebot.ayarlar")
@@ -209,7 +209,7 @@ def yukle() -> None:
     for a in SEMA:
         d[a.anahtar] = _cevir(a, os.getenv(a.anahtar))
     try:
-        for satir in depo.oku("SELECT anahtar, deger FROM ayar"):
+        for satir in store.oku("SELECT anahtar, deger FROM ayar"):
             a = INDEKS.get(satir["anahtar"])
             if a:
                 try:
@@ -230,10 +230,10 @@ def ayarla(anahtar: str, deger: Any, kaynak: str = "panel") -> Any:
     if eski == yeni:
         return yeni
     d[anahtar] = yeni
-    depo.yaz("INSERT INTO ayar (anahtar, deger, guncellendi) VALUES (?,?,?) "
+    store.yaz("INSERT INTO ayar (anahtar, deger, guncellendi) VALUES (?,?,?) "
              "ON CONFLICT(anahtar) DO UPDATE SET deger=excluded.deger, guncellendi=excluded.guncellendi",
              (anahtar, json.dumps(yeni, ensure_ascii=False), time.time()))
-    depo.yaz("INSERT INTO ayar_gecmis (zaman, anahtar, eski, yeni, kaynak) VALUES (?,?,?,?,?)",
+    store.yaz("INSERT INTO ayar_gecmis (zaman, anahtar, eski, yeni, kaynak) VALUES (?,?,?,?,?)",
              (time.time(), anahtar, str(eski), str(yeni), kaynak))
     log.info("ayar: %s  %s -> %s  (%s)", anahtar, eski, yeni, kaynak)
     for f in list(_aboneler):
@@ -247,7 +247,7 @@ def ayarla(anahtar: str, deger: Any, kaynak: str = "panel") -> Any:
 def sifirla(anahtar: str) -> Any:
     """Ayarı .env / şema varsayılanına döndürür."""
     a = INDEKS[anahtar]
-    depo.yaz("DELETE FROM ayar WHERE anahtar=?", (anahtar,))
+    store.yaz("DELETE FROM ayar WHERE anahtar=?", (anahtar,))
     return ayarla(anahtar, _cevir(a, os.getenv(a.anahtar)), kaynak="sıfırla")
 
 
@@ -258,7 +258,7 @@ def dinle(f: Callable[[str, Any], None]) -> None:
 def hepsi() -> list[dict]:
     """Panel için: şema + güncel değer + varsayılandan sapma."""
     d = object.__getattribute__(A, "_d")
-    # Etiketler panelin dilinde. Sema Turkce; ayarlar_en.py yalnizca metni
+    # Etiketler panelin dilinde. Sema Turkce; settings_en.py yalnizca metni
     # cevirir, eksik anahtar Turkceye duser.
     ing = d.get("LANG") == "en"
     out = []
@@ -266,7 +266,7 @@ def hepsi() -> list[dict]:
         vars_ = _cevir(a, os.getenv(a.anahtar))
         etiket, aciklama = a.etiket, a.aciklama
         if ing:
-            etiket, aciklama = ayarlar_en.EN.get(a.anahtar, (etiket, aciklama))
+            etiket, aciklama = settings_en.EN.get(a.anahtar, (etiket, aciklama))
         out.append({
             "anahtar": a.anahtar, "tip": a.tip, "grup": a.grup, "etiket": etiket,
             "aciklama": aciklama, "alt": a.alt, "ust": a.ust, "adim": a.adim,
@@ -286,7 +286,7 @@ def imza() -> str:
 
 
 def gecmis(n: int = 50) -> list[dict]:
-    return depo.oku("SELECT * FROM ayar_gecmis ORDER BY id DESC LIMIT ?", (n,))
+    return store.oku("SELECT * FROM ayar_gecmis ORDER BY id DESC LIMIT ?", (n,))
 
 
 yukle()

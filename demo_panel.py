@@ -4,7 +4,7 @@
     python demo_panel.py --lang en --port 8766
 
 Amac arayuzu gelistirirken ve ekran goruntusu alirken botu calistirmak
-zorunda kalmamak. Gercek kullanim icin bot2.py.
+zorunda kalmamak. Gercek kullanim icin bot.py.
 """
 from __future__ import annotations
 
@@ -17,24 +17,22 @@ import tempfile
 import time
 import wave
 
-# Klasorleri import'tan ONCE ayarla: ses.py ve kayit.py yollari modul
+# Klasorleri import'tan ONCE ayarla: audio.py ve recorder.py yollari modul
 # yuklenirken okuyor. Demo, gercek ses kutuphanesini ve kayitlari gormemeli.
 _GECICI = pathlib.Path(tempfile.mkdtemp(prefix="efebot-demo-"))
-for _ad in ("sesler", "kayitlar", "oturumlar", "videolar"):
+for _degisken, _ad in (("AUDIO_DIR", "audio"), ("RECORDINGS_DIR", "recordings"),
+                       ("SESSIONS_DIR", "sessions"), ("VIDEO_DIR", "video")):
     (_GECICI / _ad).mkdir()
-os.environ["SESLER_KLASOR"] = str(_GECICI / "sesler")
-os.environ["KAYITLAR_KLASOR"] = str(_GECICI / "kayitlar")
-os.environ["OTURUMLAR_KLASOR"] = str(_GECICI / "oturumlar")
-os.environ["VIDEOLAR_KLASOR"] = str(_GECICI / "videolar")
+    os.environ[_degisken] = str(_GECICI / _ad)
 # Gercek veritabani demoda hic acilmasin: gecmis, maliyet ve egitim
 # kuyrugu gercek kisilerin konusmalarindan olusuyor.
 os.environ["EFEBOT_DB"] = str(_GECICI / "demo.db")
 
-import ayarlar  # noqa: E402
-import depo  # noqa: E402
+import settings  # noqa: E402
+import store  # noqa: E402
 import panel as panel_mod  # noqa: E402
-import ses as ses_mod  # noqa: E402
-from ayarlar import A  # noqa: E402
+import audio as ses_mod  # noqa: E402
+from settings import A  # noqa: E402
 
 TR = [
     ("Halit", "efe naptin lan", "hicbir sey amk oturuyorum"),
@@ -65,7 +63,7 @@ def sahte_klipler(lang: str) -> None:
     Gercek klip kullanmiyoruz: ekran goruntusu depoya giriyor ve orada baska
     birinin sesinden cikmis dosya adlarinin isi yok.
     """
-    klasor = pathlib.Path(os.environ["SESLER_KLASOR"])
+    klasor = pathlib.Path(os.environ["AUDIO_DIR"])
     for i, ad in enumerate(KLIPLER[lang]):
         p = klasor / f"{ad}.wav"
         with wave.open(str(p), "wb") as w:
@@ -97,17 +95,17 @@ def sahte_sahne(lang: str) -> None:
     Gercek aday uretimi Claude cagriyor; demoda anahtar yok ve olsa da
     ekran goruntusu icin para harcamanin anlami yok.
     """
-    import egitim
+    import training
 
     baglam, cevap = SAHNE[lang]
-    sahne_id = depo.yaz(
+    sahne_id = store.yaz(
         "INSERT INTO sahne (olusturuldu, mod, baglam, kaynak) VALUES (?,?,?,?)",
         (time.time() - 60, "yeni", baglam, "demo"))
 
     async def _sabit(_id):
         return {"id": 1, "sahne_id": sahne_id, "metin": cevap, "model": A.ANTHROPIC_MODEL}
 
-    egitim.tek_cevap = _sabit
+    training.tek_cevap = _sabit
 
 
 def doldur(lang: str) -> None:
@@ -139,8 +137,8 @@ async def main() -> None:
     ap.add_argument("--persona", default=None)
     args = ap.parse_args()
 
-    ayarlar.ayarla("LANG", args.lang, kaynak="demo")
-    ayarlar.ayarla("PERSONA_NAME",
+    settings.ayarla("LANG", args.lang, kaynak="demo")
+    settings.ayarla("PERSONA_NAME",
                    args.persona or ("Alex" if args.lang == "en" else "Efecan"),
                    kaynak="demo")
     sahte_klipler(args.lang)

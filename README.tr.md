@@ -69,9 +69,9 @@ python -m venv .venv2
 1. Craig botuyla VC'yi **multitrack** kaydet (kişi başı ayrı dosya).
 2. `python transcribe.py kayitlar` → zaman damgalı, kişi etiketli transkript (lokal VAD + Groq).
 3. `python make_clip.py kayitlar/<kisi>.flac` → ElevenLabs Instant Clone için 2 dakikalık temiz örnek.
-4. `python build_examples.py` → transkriptteki gerçek replikleri `persona/ornek_havuzu.json`'a
+4. `python build_examples.py` → transkriptteki gerçek replikleri `persona/example_pool.json`'a
    çıkarır (Claude ile kalite süzgecinden geçirir). **Tekrarı kıran asıl şey budur.**
-5. `persona/ornek_persona.md`'yi kopyalayıp `persona/efecan.md` olarak doldur.
+5. `persona/example_persona.md`'yi kopyalayıp `persona/efecan.md` olarak doldur.
 6. `persona/ornekler.md`'ye elle düzeltme örnekleri ekle — ton için, kopyalanacak cümle olarak değil.
 
 ## Neden hep aynı şeyleri demiyor
@@ -84,13 +84,13 @@ Sabit birkaç örnek verilirse model onları birebir kopyalar. Bunun yerine:
   (`TEKRAR_HAFIZASI`) — aynı soruyu üst üste sorarsan sinirlenir, aynı lafı tekrarlamaz.
 - Prompt'ta örneklerin kopyalanacak cümle değil tarz göstergesi olduğu açıkça yazar.
 
-Prompt mantığı `brain.py`'de; `bot2.py` (ses) ve `test_chat.py` (yazılı) aynı beyni kullanır,
+Prompt mantığı `brain.py`'de; `bot.py` (ses) ve `test_chat.py` (yazılı) aynı beyni kullanır,
 yani terminalde test ettiğin davranışın aynısını seste duyarsın.
 
 ## Çalıştırma
 
 ```bash
-.venv2\Scripts\python bot2.py
+.venv2\Scripts\python bot.py
 ```
 
 - Sahip ses kanalına girince bot otomatik gelir, çıkınca çıkar (`AUTO_JOIN=1`).
@@ -139,24 +139,24 @@ yavaşlığa bakıp mimari değiştirme; `speed.cloudflare.com` ile önce kendi 
 
 Bot seste dinlerken iki kayıt birden tutar:
 
-1. **Cümle klipleri** (`kayit.py`) — her cümlenin sesi ayrı opus dosyası + `kayit.jsonl`
+1. **Cümle klipleri** (`recorder.py`) — her cümlenin sesi ayrı opus dosyası + `sentences.jsonl`
    satırı (kim, ne dedi, kaç saniye). Whisper'ı denetlemek ve örnek havuzunu büyütmek için.
-2. **Stüdyo kaydı** (`studyo.py`) — kanaldaki **her paket**, kişi başı ayrı, kesintisiz ve
+2. **Stüdyo kaydı** (`studio.py`) — kanaldaki **her paket**, kişi başı ayrı, kesintisiz ve
    zaman hizalı. Şarkı/sample kaynağı budur. Cümle kliplerinin aksine: sessizlik, gülme,
    nefes, üst üste konuşma ve **şarkı** da içeride (Whisper boş dönse bile ses saklanır).
 
 ```
 oturumlar/2026-08-26_2130/
-    kayit.jsonl        her cümle: kim, metin, sn, ofs  <- ofs = stüdyodaki saniye
+    sentences.jsonl        her cümle: kim, metin, sn, ofs  <- ofs = stüdyodaki saniye
     ses/0001_Efecan.opus
     studyo/1-Efecan.flac   2-Halit.flac   karisim.ogg   parcalar.json
 ```
 
-`kayit.jsonl`'daki `ofs` + `sn` ile o repliğin kayıpsız hali stem'den kesilir:
+`sentences.jsonl`'daki `ofs` + `sn` ile o repliğin kayıpsız hali stem'den kesilir:
 
 ```python
-import studyo
-studyo.kes("2026-08-26_2130", "1-Efecan.flac", 12.4, 3.0)   # -> studyo/kesitler/*.wav
+import studio
+studio.kes("2026-08-26_2130", "1-Efecan.flac", 12.4, 3.0)   # -> studyo/kesitler/*.wav
 ```
 
 Discord'dan: `!kayit` durumu söyler (süre, kaç parça, kaç MB), `!kayit dur` stüdyoyu kapatır.
@@ -170,11 +170,11 @@ yazılır. Yani parçaları DAW'a üst üste atınca herkes doğru saniyede konu
 
 ## Dosyalar
 
-- `bot2.py` — bot (py-cord). `bot.py` eski discord.py sürümü, DAVE yüzünden dinleyemez; referans.
+- `bot.py` — bot (py-cord). `bot.py` eski discord.py sürümü, DAVE yüzünden dinleyemez; referans.
 - `brain.py` — persona + dönen örnekler + tekrar önleme + Claude çağrısı (bot ve test ortak).
-- `build_examples.py` — transkript → `persona/ornek_havuzu.json` örnek havuzu.
+- `build_examples.py` — transkript → `persona/example_pool.json` örnek havuzu.
 - `stt.py` — Groq / lokal faster-whisper, halüsinasyon filtresi.
-- `kayit.py` — oturum kaydı: cümle klipleri + `kayit.jsonl` + havuz adayları.
-- `studyo.py` — kesintisiz, kişi başı, zaman hizalı çok kanallı kayıt (şarkı için).
+- `recorder.py` — oturum kaydı: cümle klipleri + `sentences.jsonl` + havuz adayları.
+- `studio.py` — kesintisiz, kişi başı, zaman hizalı çok kanallı kayıt (şarkı için).
 - `transcribe.py`, `make_clip.py` — kayıt işleme.
 - `persona/` — kişilik dosyaları (gerçek olanlar git'e girmez).

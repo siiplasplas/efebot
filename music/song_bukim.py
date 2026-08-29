@@ -4,7 +4,7 @@ import sys, os, json, glob
 import numpy as np, soundfile as sf
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import motor as M
+import engine as M
 
 SR = M.SR
 rng = np.random.default_rng(4242)

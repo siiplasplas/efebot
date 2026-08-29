@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Ayar semasinin Ingilizce etiketleri.
 
-Kaynak sema ayarlar.py'de Turkce; burasi yalnizca gorunen metni cevirir.
+Kaynak sema settings.py'de Turkce; burasi yalnizca gorunen metni cevirir.
 Anahtar, deger araligi ve tip orada tanimli - iki yerde tutulmasi gereken
 tek sey metin.
 

@@ -1,7 +1,7 @@
 """
 Efebot kontrol merkezi — localhost'ta çalışan canlı gösterge ve yönetim paneli.
 
-Bot ile AYNI süreçte, aynı asyncio döngüsünde koşar (bot2.py içinden başlatılır);
+Bot ile AYNI süreçte, aynı asyncio döngüsünde koşar (bot.py içinden başlatılır);
 böylece botun kendi nesnelerine doğrudan bakar, ayrı süreç senkronizasyonu gerekmez.
 
 Canlı akış SSE ile gider. Dış bağımlılık (CDN, htmx, grafik kütüphanesi) yok —
@@ -23,12 +23,12 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-import ayarlar
-import depo
-import egitim
-import kayit as kayit_mod
-import ses as ses_mod
-from ayarlar import A
+import settings
+import store
+import training
+import recorder as kayit_mod
+import audio as ses_mod
+from settings import A
 
 log = logging.getLogger("efebot.panel")
 
@@ -83,7 +83,7 @@ class Panel:
     def bilgi(self, mesaj: str, seviye: str = "bilgi") -> None:
         self.yayinla("bilgi", mesaj=mesaj, seviye=seviye)
         try:
-            depo.olay_ekle("bilgi", mesaj, seviye)
+            store.olay_ekle("bilgi", mesaj, seviye)
         except Exception:
             pass
 
@@ -106,8 +106,8 @@ class Panel:
             "usd": usd_b + usd_t + usd_s, "model": model, "tts_model": tts_model,
         }
         try:
-            kayit["id"] = depo.tur_ekle(
-                oturum_id=self.oturum_id, ayar_imza=ayarlar.imza(),
+            kayit["id"] = store.tur_ekle(
+                oturum_id=self.oturum_id, ayar_imza=settings.imza(),
                 prompt=prompt, ornekler=ornekler or [], **kayit)
         except Exception:
             log.exception("tur kaydedilemedi")
@@ -134,7 +134,7 @@ class Panel:
             "harcama": {k: round(v, 5) for k, v in self.harcama.items()},
             "harcama_toplam": round(toplam_usd, 5),
             "calisma_sn": int(time.time() - self.baslangic),
-            "imza": ayarlar.imza(),
+            "imza": settings.imza(),
         }
 
     def anlik(self) -> dict:
@@ -176,23 +176,23 @@ async def api_durum():
 
 @app.get("/api/ayarlar")
 async def api_ayarlar():
-    return JSONResponse({"ayarlar": ayarlar.hepsi(), "imza": ayarlar.imza(),
-                         "gecmis": ayarlar.gecmis(25)})
+    return JSONResponse({"ayarlar": settings.hepsi(), "imza": settings.imza(),
+                         "gecmis": settings.gecmis(25)})
 
 
 @app.post("/api/ayarlar")
 async def api_ayar_degistir(istek: AyarIstek):
     try:
-        yeni = ayarlar.ayarla(istek.anahtar, istek.deger, kaynak="panel")
+        yeni = settings.ayarla(istek.anahtar, istek.deger, kaynak="panel")
     except (KeyError, ValueError) as e:
         raise HTTPException(400, str(e))
-    return {"anahtar": istek.anahtar, "deger": yeni, "imza": ayarlar.imza()}
+    return {"anahtar": istek.anahtar, "deger": yeni, "imza": settings.imza()}
 
 
 @app.post("/api/ayarlar/sifirla")
 async def api_ayar_sifirla(istek: AyarIstek):
     try:
-        return {"deger": ayarlar.sifirla(istek.anahtar), "imza": ayarlar.imza()}
+        return {"deger": settings.sifirla(istek.anahtar), "imza": settings.imza()}
     except KeyError as e:
         raise HTTPException(400, str(e))
 
@@ -207,7 +207,7 @@ async def api_turlar(limit: int = 60, q: str = "", oy: int | None = None):
         kosul.append("oy = ?")
         par.append(oy)
     par.append(min(limit, 300))
-    return JSONResponse(depo.oku(
+    return JSONResponse(store.oku(
         f"SELECT id, zaman, konusan, metin, cevap, stt_ms, beyin_ms, tts_ms, toplam_ms, "
         f"giris_tok, cache_tok, cikis_tok, usd, model, tts_model, ayar_imza, oy "
         f"FROM tur WHERE {' AND '.join(kosul)} ORDER BY id DESC LIMIT ?", par))
@@ -215,7 +215,7 @@ async def api_turlar(limit: int = 60, q: str = "", oy: int | None = None):
 
 @app.get("/api/tur/{tur_id}")
 async def api_tur(tur_id: int):
-    r = depo.tek("SELECT * FROM tur WHERE id=?", (tur_id,))
+    r = store.tek("SELECT * FROM tur WHERE id=?", (tur_id,))
     if not r:
         raise HTTPException(404, "tur bulunamadı")
     try:
@@ -227,13 +227,13 @@ async def api_tur(tur_id: int):
 
 @app.post("/api/tur/{tur_id}/oy")
 async def api_oy(tur_id: int, istek: OyIstek):
-    depo.oy_ver(tur_id, max(-1, min(1, istek.oy)), istek.sebep)
+    store.oy_ver(tur_id, max(-1, min(1, istek.oy)), istek.sebep)
     return {"ok": True}
 
 
 @app.get("/api/maliyet")
 async def api_maliyet(gun: int = 14):
-    return JSONResponse({"gunluk": depo.gunluk_harcama(gun), "ozet24": depo.ozet(24)})
+    return JSONResponse({"gunluk": store.gunluk_harcama(gun), "ozet24": store.ozet(24)})
 
 
 @app.post("/api/komut/{ad}")
@@ -267,20 +267,20 @@ class PuanIstek(BaseModel):
 
 @app.get("/api/egitim/durum")
 async def api_eg_durum():
-    return JSONResponse(egitim.istatistik())
+    return JSONResponse(training.istatistik())
 
 
 @app.post("/api/egitim/sahne-uret")
 async def api_eg_sahne(istek: MetinIstek):
     mod = (istek.metin or "yeni").strip()
     if mod == "tekrar":
-        return {"eklendi": egitim.sahne_uret_tekrar(25), "mod": mod}
-    return {"eklendi": await egitim.sahne_uret_yeni(8), "mod": "yeni"}
+        return {"eklendi": training.sahne_uret_tekrar(25), "mod": mod}
+    return {"eklendi": await training.sahne_uret_yeni(8), "mod": "yeni"}
 
 
 @app.get("/api/egitim/disa-aktar2")
 async def api_eg_export2(bicim: str = "sft"):
-    veri = egitim.disa_aktar2(bicim)
+    veri = training.disa_aktar2(bicim)
     satirlar = "\n".join(json.dumps(x, ensure_ascii=False) for x in veri)
     return StreamingResponse(iter([satirlar]), media_type="application/x-ndjson",
         headers={"Content-Disposition": f'attachment; filename="efecan-{bicim}.jsonl"'})
@@ -290,18 +290,18 @@ async def api_eg_export2(bicim: str = "sft"):
 async def api_eg_sirada():
     """Cevabi BILINMEYEN sahneler — insan katkisinin gercekten oldugu yer.
     Gercek anlar buraya girmez; onlar bedava SFT verisi ve otomatik olcum icin."""
-    sahne = egitim.sirada_yeni()
+    sahne = training.sirada_yeni()
     if not sahne:
         return JSONResponse({"bitti": True})
-    aday = await egitim.tek_cevap(sahne["id"])
+    aday = await training.tek_cevap(sahne["id"])
     return JSONResponse({"sahne": sahne, "aday": aday,
-                         "etiketler": egitim.ETIKETLER,
-                         "istatistik": egitim.istatistik()})
+                         "etiketler": training.ETIKETLER,
+                         "istatistik": training.istatistik()})
 
 
 @app.post("/api/egitim/geribildirim")
 async def api_eg_geri(istek: GeriIstek):
-    sonuc = egitim.geribildirim(istek.sahne_id, istek.aday_id, istek.oy,
+    sonuc = training.geribildirim(istek.sahne_id, istek.aday_id, istek.oy,
                                 istek.etiketler, istek.duzeltme)
     import brain as _b
     return {"ok": True, **(sonuc or {}), "havuz": len(_b.POOL)}
@@ -309,20 +309,20 @@ async def api_eg_geri(istek: GeriIstek):
 
 @app.post("/api/egitim/puanla")
 async def api_eg_puanla(istek: PuanIstek):
-    egitim.puanla(istek.sahne_id, istek.kazanan_id,
+    training.puanla(istek.sahne_id, istek.kazanan_id,
                   {int(k): v for k, v in istek.puanlar.items()}, istek.notlar)
     return {"ok": True}
 
 
 @app.post("/api/egitim/atla")
 async def api_eg_atla(istek: PuanIstek):
-    egitim.atla(istek.sahne_id)
+    training.atla(istek.sahne_id)
     return {"ok": True}
 
 
 @app.get("/api/egitim/disa-aktar")
 async def api_eg_export(bicim: str = "dpo"):
-    veri = egitim.disa_aktar(bicim)
+    veri = training.disa_aktar(bicim)
     satirlar = "\n".join(json.dumps(x, ensure_ascii=False) for x in veri)
     return StreamingResponse(iter([satirlar]), media_type="application/x-ndjson",
         headers={"Content-Disposition": f'attachment; filename="efecan-{bicim}.jsonl"'})
@@ -635,7 +635,7 @@ async def api_stt_duzeltme(istek: SttIstek):
     """'Yanlis duydu' duzeltmesi. Girilen dogru metnin kelimeleri Whisper
     ipucuna girer, yani ayni hata bir daha yapilmasin diye beslenir."""
     import time as _t
-    depo.yaz("INSERT INTO stt_duzeltme (zaman, oturum, satir, duyulan, dogru, ses) "
+    store.yaz("INSERT INTO stt_duzeltme (zaman, oturum, satir, duyulan, dogru, ses) "
              "VALUES (?,?,?,?,?,?)",
              (_t.time(), istek.oturum, istek.satir, istek.duyulan, istek.dogru, istek.ses))
     import stt as _stt
@@ -648,7 +648,7 @@ async def api_stt_durum():
     """Duzeltmeler + uretilen ipucu + en cok yanlis duyulan kelimeler."""
     import stt as _stt
     import collections
-    duz = depo.oku("SELECT * FROM stt_duzeltme ORDER BY id DESC LIMIT 200")
+    duz = store.oku("SELECT * FROM stt_duzeltme ORDER BY id DESC LIMIT 200")
     sayac: collections.Counter = collections.Counter()
     for d in duz:
         duyulan = {k.lower() for k in _stt._kelimeler(d["duyulan"])}

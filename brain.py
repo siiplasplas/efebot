@@ -1,11 +1,11 @@
 """
 Efecan'ın beyni: persona + dönen örnekler + tekrar önleme + Claude çağrısı.
 
-bot2.py (ses) ve test_chat.py (yazılı) aynı beyni kullanır — yazarken test ettiğin
+bot.py (ses) ve test_chat.py (yazılı) aynı beyni kullanır — yazarken test ettiğin
 davranışın aynısını seste duyarsın.
 
 Tekrarı kıran üç şey:
-  1. persona/ornek_havuzu.json'dan her cevapta FARKLI örnekler gösterilir
+  1. persona/example_pool.json'dan her cevapta FARKLI örnekler gösterilir
      (build_examples.py ile gerçek transkriptten üretilir)
   2. son cevaplar prompt'a "bunları az önce dedin" diye eklenir
   3. örneklerin "kopyalanacak cümle" değil "tarz göstergesi" olduğu açıkça söylenir
@@ -21,12 +21,12 @@ import httpx
 from anthropic import AsyncAnthropic, DefaultAsyncHttpxClient
 from dotenv import load_dotenv
 
-import depo
-from ayarlar import A
+import store
+from settings import A
 
 load_dotenv(override=True)   # .env sistemdeki ortam değişkenlerini ezsin
 ROOT = Path(__file__).parent
-# Model, effort, thinking, ornek sayisi vb. artik ayarlar.py'den CANLI okunuyor
+# Model, effort, thinking, ornek sayisi vb. artik settings.py'den CANLI okunuyor
 # (A.ANTHROPIC_MODEL gibi). Panelden degistirince bot yeniden baslamadan devreye girer.
 
 # httpx varsayilani keepalive_expiry=5sn: konusma arasi 5 sn'yi gecince baglanti
@@ -53,7 +53,7 @@ def load_persona() -> str:
 
 
 def load_pool() -> list[dict]:
-    f = ROOT / "persona" / "ornek_havuzu.json"
+    f = ROOT / "persona" / "example_pool.json"
     if not f.exists():
         return []
     return json.loads(f.read_text(encoding="utf-8"))
@@ -115,9 +115,9 @@ def pick_examples(conversation: str, n: int | None = None,
     n = A.ORNEK_SAYISI if n is None else n
     havuz = [e for i, e in enumerate(POOL) if not haric or i not in haric] if haric else POOL
     # Panelde tekrar tekrar "kotu" oylanan replikler prompta hic girmesin.
-    # (egitim.py yazar, burada okunur — dongusel import olmasin diye gec baglama)
+    # (training.py yazar, burada okunur — dongusel import olmasin diye gec baglama)
     try:
-        import egitim as _eg
+        import training as _eg
         zehir = _eg.zehirli_ornekler()
         if zehir:
             havuz = [e for e in havuz if (e.get("reply") or "").strip()[:200] not in zehir]

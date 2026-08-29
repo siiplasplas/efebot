@@ -1,7 +1,7 @@
 """
 Stüdyo kaydı — ses kanalındaki HER paketi, kişi başı ayrı ve kesintisiz saklar.
 
-Neden ayrı bir modül: kayit.py cümle cümle klip tutuyor (Whisper yazıya dökebildiyse,
+Neden ayrı bir modül: recorder.py cümle cümle klip tutuyor (Whisper yazıya dökebildiyse,
 32 kbps opus). Bu yazıya dökme için yeter, şarkı için yetmez:
 
   * biri şarkı söylerse STT boş döner, ses kaydedilmezdi — en çok istediğimiz an;
@@ -28,7 +28,7 @@ Dışarıdan kullanım:
     s = Studyo(oturum_klasoru, "kanal adı")
     s.yaz(uid, "Efecan", pcm48k_stereo, rtp_ts)     # ses alma thread'inden
     s.kapat()
-    studyo.kes(oturum, "1-Efecan.flac", 12.4, 3.0)  # örnek çıkarmak için
+    studio.kes(oturum, "1-Efecan.flac", 12.4, 3.0)  # örnek çıkarmak için
 """
 from __future__ import annotations
 
@@ -71,9 +71,9 @@ def _uyar(mesaj: str) -> None:
 
 
 def _ac(anahtar: str, varsayilan: str) -> str:
-    """Ayar degeri: once panel (ayarlar.py), sonra .env. Import donguse girmesin diye gec."""
+    """Ayar degeri: once panel (settings.py), sonra .env. Import donguse girmesin diye gec."""
     try:
-        from ayarlar import A
+        from settings import A
         d = getattr(A, anahtar)
         if isinstance(d, bool):
             return "1" if d else "0"
@@ -339,7 +339,7 @@ def kes(oturum: str, dosya: str, basla: float, sure: float,
         hedef: Path | str | None = None, pay: float = 0.25) -> Path:
     """Parçadan bir aralığı 48 kHz wav olarak çıkarır — sesler/ bankasına hazır.
 
-    kayit.jsonl'daki her cümlede 'ofs' (oturum başından saniye) ve 'sn' var;
+    sentences.jsonl'daki her cümlede 'ofs' (oturum başından saniye) ve 'sn' var;
     ikisini buraya verince o repliğin temiz hali dosya olur.
     """
     kaynak = (_studyo_yolu(oturum) / Path(dosya).name).resolve()

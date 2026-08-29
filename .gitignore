@@ -9,7 +9,7 @@
 # Persona dosyalari ve ornek havuzu gercek bir insanin konusmalarindan
 # uretiliyor; kayitlar ve veritabani da oyle. Hicbiri paylasilmaz.
 persona/*
-!persona/ornek_persona.md
+!persona/example_persona.md
 efebot.db
 efebot.db-*
 *.db

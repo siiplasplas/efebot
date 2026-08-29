@@ -1,10 +1,27 @@
-# Discord ses alımı DAVE (E2EE) uyumlu: py-cord PR #3159 + davey
+# Discord voice receive needs DAVE (E2EE) support: py-cord PR #3159 + davey.
+# discord.py can send audio but cannot decrypt what comes back.
 py-cord[voice] @ git+https://github.com/Pycord-Development/pycord@refs/pull/3159/head
 davey>=0.1.6
+
+# Models
 anthropic>=0.60
 elevenlabs>=2.0
 groq>=0.30
+
+# Control panel (panel.py) - the bot serves it in its own process
+fastapi>=0.115
+uvicorn[standard]>=0.32
+
+# Audio, HTTP and config
 python-dotenv
+httpx
 numpy
 soundfile
-faster-whisper   # sadece STT_BACKEND=local veya transcribe/make_clip için (VAD)
+
+# Local speech-to-text: only needed for STT_BACKEND=local, and for the VAD
+# used by transcribe.py / make_clip.py
+faster-whisper
+
+# Only for screenshots.py, which drives headless Chrome over the DevTools
+# Protocol to regenerate the images in the README
+websockets

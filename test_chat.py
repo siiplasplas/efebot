@@ -1,6 +1,6 @@
 """
 Sesi olmadan, terminalden 'sahte Efecan' ile yazışma testi.
-bot2.py ile AYNI beyni (brain.py) kullanır — burada gördüğün cevap seste duyacağınla aynıdır.
+bot.py ile AYNI beyni (brain.py) kullanır — burada gördüğün cevap seste duyacağınla aynıdır.
 
 Kullanım:  .venv2\\Scripts\\python test_chat.py            (model .env'den)
            .venv2\\Scripts\\python test_chat.py claude-opus-5

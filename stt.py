@@ -208,8 +208,8 @@ def ipucu_uret(sinir: int = 700) -> str:
 
     # panelden girilen duzeltmeler: yanlis duyuldugu kanitlanmis kelimeler
     try:
-        import depo
-        for r in depo.oku("SELECT dogru FROM stt_duzeltme ORDER BY id DESC LIMIT 300"):
+        import store
+        for r in store.oku("SELECT dogru FROM stt_duzeltme ORDER BY id DESC LIMIT 300"):
             for k in _kelimeler(r["dogru"]):
                 if k.lower() not in YAYGIN and k not in oncelikli:
                     oncelikli.append(k)
@@ -218,7 +218,7 @@ def ipucu_uret(sinir: int = 700) -> str:
 
     sayac: collections.Counter = collections.Counter()
     try:
-        havuz = _json.loads((kok / "persona" / "ornek_havuzu.json").read_text(encoding="utf-8"))
+        havuz = _json.loads((kok / "persona" / "example_pool.json").read_text(encoding="utf-8"))
         for e in havuz:
             for metin in [e.get("reply", "")] + list(e.get("ctx", [])):
                 for k in _kelimeler(metin):

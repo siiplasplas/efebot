@@ -1,5 +1,5 @@
 """
-kayitlar/transkript.txt -> persona/ornek_havuzu.json
+kayitlar/transkript.txt -> persona/example_pool.json
 
 Efecan'ın gerçek repliklerini, öncesindeki 1-3 satırlık bağlamla birlikte çıkarır.
 Bot her cevapta bu havuzdan rastgele birkaç tanesini gösterir; böylece hep aynı
@@ -20,12 +20,13 @@ import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
+import paths
 
 load_dotenv(override=True)   # .env sistemdeki ortam değişkenlerini ezsin
 ROOT = Path(__file__).parent
 args = [a for a in sys.argv[1:] if not a.startswith("-")]
-SRC = Path(args[0]) if args else ROOT / "kayitlar" / "transkript.txt"
-DST = ROOT / "persona" / "ornek_havuzu.json"
+SRC = Path(args[0]) if args else paths.RECORDINGS / "transcript.txt"
+DST = ROOT / "persona" / "example_pool.json"
 FILTER = "--hizli" not in sys.argv
 
 # transkriptteki kanal adı -> persona'daki isim

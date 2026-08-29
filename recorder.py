@@ -12,10 +12,10 @@ yazıya döktükten sonra sesi çöpe atıyorduk. Saklarsak:
 
 Klasör düzeni:
     oturumlar/2026-08-26_0150/
-        kayit.jsonl        her cümle: zaman, kim, metin, efecan mi, ses dosyası
+        sentences.jsonl    her cümle: zaman, kim, metin, efecan mi, ses dosyası
         sohbet.jsonl       Discord metin mesajları
         ses/0001_Halit.opus
-        studyo/1-Efecan.flac   kesintisiz, zaman hizali stem (studyo.py)
+        studyo/1-Efecan.flac   kesintisiz, zaman hizali stem (studio.py)
 """
 from __future__ import annotations
 
@@ -31,17 +31,18 @@ from pathlib import Path
 import numpy as np
 from dotenv import load_dotenv
 
-import studyo as studyo_mod
-from ayarlar import A
+import studio as studyo_mod
+from settings import A
+import paths
 
 load_dotenv(override=True)
 log = logging.getLogger("efebot.kayit")
 
 ROOT = Path(__file__).parent
-KOK = Path(os.getenv("OTURUMLAR_KLASOR") or ROOT / "oturumlar")
+KOK = paths.SESSIONS
 FFMPEG = os.getenv("FFMPEG_PATH", "ffmpeg")
 KBPS = os.getenv("KAYIT_OPUS_KBPS", "32k")
-# Panelden anlik acilip kapanabilsin diye ayarlar.py uzerinden okunur; A yoksa .env.
+# Panelden anlik acilip kapanabilsin diye settings.py uzerinden okunur; A yoksa .env.
 def _acik(anahtar: str) -> bool:
     try:
         return bool(getattr(A, anahtar))
@@ -83,7 +84,7 @@ class Oturum:
         """Bir cümleyi (ve istenirse sesini) kaydeder.
 
         ofs: cümlenin oturum başından kaçıncı saniyede başladığı. Stüdyo parçasından
-        aynı repliği kayıpsız kesmek için gerekli -> studyo.kes(oturum, dosya, ofs, sn).
+        aynı repliği kayıpsız kesmek için gerekli -> studio.kes(oturum, dosya, ofs, sn).
         metin boş olabilir: şarkı/uğultu Whisper'dan boş döner ama ses yine saklanır.
         """
         self.sayac += 1
@@ -96,7 +97,7 @@ class Oturum:
         k = {"n": self.sayac, "t": round(time.time(), 2), "kim": konusan,
              "metin": metin, "efecan": bool(efecan), "sn": round(sn, 2), "ses": ses_ad,
              "ofs": round(ofs, 2) if ofs >= 0 else -1}
-        self._ekle("kayit.jsonl", k)
+        self._ekle(CUMLE_DOSYA, k)
         return k
 
     def sohbet(self, yazan: str, metin: str, efecan: bool = False) -> None:
@@ -145,10 +146,25 @@ class Oturum:
                 "sesli": sum(1 for s in satirlar if s.get("ses"))}
 
 
+# Cumle gunlugunun dosya adi. Eski oturumlarda "kayit.jsonl" olarak duruyor;
+# okurken ikisine de bakiyoruz ki mevcut kayitlar gorunmez olmasin.
+CUMLE_DOSYA = "sentences.jsonl"
+CUMLE_ESKI = "kayit.jsonl"
+
+
+def cumle_dosyasi(klasor: Path) -> Path:
+    """O oturumun cumle gunlugu - yeni ad yoksa eskisine duser."""
+    yeni = klasor / CUMLE_DOSYA
+    if yeni.exists():
+        return yeni
+    eski = klasor / CUMLE_ESKI
+    return eski if eski.exists() else yeni
+
+
 # ---- okuma / listeleme ---------------------------------------------------
 
 def oku(klasor: Path) -> list[dict]:
-    f = klasor / "kayit.jsonl"
+    f = cumle_dosyasi(klasor)
     if not f.exists():
         return []
     out = []
@@ -206,7 +222,7 @@ def ses_yolu(oturum: str, dosya: str) -> Path:
 def havuz_adaylari(oturum: str, once: int = 3) -> list[dict]:
     """Gerçek Efecan'ın konuştuğu her an -> (bağlam, cevap) çifti.
 
-    Bu tam olarak persona/ornek_havuzu.json'un formatı: bot artık her oturumda
+    Bu tam olarak persona/example_pool.json'un formatı: bot artık her oturumda
     kendi eğitim verisini topluyor, ayrıca Craig'le kayıt alıp transkript
     çıkarmaya gerek kalmıyor.
     """
@@ -223,8 +239,8 @@ def havuz_adaylari(oturum: str, once: int = 3) -> list[dict]:
 
 
 def havuza_yaz(adaylar: list[dict]) -> int:
-    """Seçilen adayları persona/ornek_havuzu.json'a ekler (tekrarları atlar)."""
-    f = ROOT / "persona" / "ornek_havuzu.json"
+    """Seçilen adayları persona/example_pool.json'a ekler (tekrarları atlar)."""
+    f = ROOT / "persona" / "example_pool.json"
     havuz = json.loads(f.read_text(encoding="utf-8")) if f.exists() else []
     varolan = {(x.get("reply") or "").strip() for x in havuz}
     eklendi = 0

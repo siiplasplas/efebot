@@ -29,8 +29,8 @@ import time
 from typing import Any
 
 import brain
-import depo
-from ayarlar import A
+import store
+from settings import A
 
 log = logging.getLogger("efebot.egitim")
 
@@ -53,7 +53,7 @@ TARIFLER = [
 
 def sahne_uret_gercek(n: int = 20) -> int:
     """Havuzdaki gerçek anlardan sahne kuyruğu doldurur (bedava, Claude çağrısı yok)."""
-    kullanilan = {int(r["kaynak"]) for r in depo.oku(
+    kullanilan = {int(r["kaynak"]) for r in store.oku(
         "SELECT kaynak FROM sahne WHERE mod='gercek' AND kaynak IS NOT NULL")
         if str(r["kaynak"]).isdigit()}
     aday_indeks = [i for i in range(len(brain.POOL)) if i not in kullanilan]
@@ -63,7 +63,7 @@ def sahne_uret_gercek(n: int = 20) -> int:
     eklendi = 0
     for i in aday_indeks[:n]:
         e = brain.POOL[i]
-        depo.yaz("INSERT INTO sahne (olusturuldu, mod, baglam, gercek_cevap, kaynak) "
+        store.yaz("INSERT INTO sahne (olusturuldu, mod, baglam, gercek_cevap, kaynak) "
                  "VALUES (?,?,?,?,?)",
                  (time.time(), "gercek", "\n".join(e["ctx"]), e["reply"], str(i)))
         eklendi += 1
@@ -72,13 +72,13 @@ def sahne_uret_gercek(n: int = 20) -> int:
 
 def sahne_uret_tekrar(n: int = 20) -> int:
     """Botun seste gerçekten verdiği cevapları sahneye çevirir (gerçek cevap yok)."""
-    turlar = depo.oku("""
+    turlar = store.oku("""
         SELECT t.id, t.metin, t.konusan FROM tur t
         WHERE t.metin IS NOT NULL AND t.metin != ''
           AND NOT EXISTS (SELECT 1 FROM sahne s WHERE s.mod='tekrar' AND s.kaynak=CAST(t.id AS TEXT))
         ORDER BY t.id DESC LIMIT ?""", (n,))
     for t in turlar:
-        depo.yaz("INSERT INTO sahne (olusturuldu, mod, baglam, kaynak) VALUES (?,?,?,?)",
+        store.yaz("INSERT INTO sahne (olusturuldu, mod, baglam, kaynak) VALUES (?,?,?,?)",
                  (time.time(), "tekrar", f"{t['konusan']}: {t['metin']}", str(t["id"])))
     return len(turlar)
 
@@ -115,10 +115,10 @@ async def _tek_aday(baglam: str, haric: set[int] | None, tarif: dict) -> dict:
 
 async def adaylar_uret(sahne_id: int, n: int = 2) -> list[dict]:
     """Sahne için n aday üretir. Zaten üretilmişse onları döndürür (para harcamaz)."""
-    var = depo.oku("SELECT * FROM aday WHERE sahne_id=? ORDER BY id", (sahne_id,))
+    var = store.oku("SELECT * FROM aday WHERE sahne_id=? ORDER BY id", (sahne_id,))
     if var:
         return var
-    s = depo.tek("SELECT * FROM sahne WHERE id=?", (sahne_id,))
+    s = store.tek("SELECT * FROM sahne WHERE id=?", (sahne_id,))
     if not s:
         raise ValueError("sahne yok")
     haric = {int(s["kaynak"])} if s["mod"] == "gercek" and str(s["kaynak"]).isdigit() else None
@@ -129,11 +129,11 @@ async def adaylar_uret(sahne_id: int, n: int = 2) -> list[dict]:
         except Exception:
             log.exception("aday üretilemedi")
             continue
-        depo.yaz("INSERT INTO aday (sahne_id, metin, model, ayar_imza, uretim, ms, "
+        store.yaz("INSERT INTO aday (sahne_id, metin, model, ayar_imza, uretim, ms, "
                  "tok_giris, tok_cache, tok_cikis, usd) VALUES (?,?,?,?,?,?,?,?,?,?)",
                  (sahne_id, a["metin"], A.ANTHROPIC_MODEL, imza_, a["uretim"], a["ms"],
                   a["tok_giris"], a["tok_cache"], a["tok_cikis"], a["usd"]))
-    return depo.oku("SELECT * FROM aday WHERE sahne_id=? ORDER BY id", (sahne_id,))
+    return store.oku("SELECT * FROM aday WHERE sahne_id=? ORDER BY id", (sahne_id,))
 
 
 # ---- kuyruk --------------------------------------------------------------
@@ -149,7 +149,7 @@ def sirada(strateji: str = "karisik") -> dict | None:
     if strateji == "karisik":
         strateji = random.choice(["rastgele", "ayrisma"])
     if strateji == "ayrisma":
-        r = depo.oku("""
+        r = store.oku("""
             SELECT s.*, COUNT(a.id) AS aday_n FROM sahne s
             LEFT JOIN aday a ON a.sahne_id = s.id
             WHERE s.puanlandi IS NULL AND s.atlandi = 0
@@ -157,7 +157,7 @@ def sirada(strateji: str = "karisik") -> dict | None:
         if r:
             r[0]["secim"] = "ayrisma"
             return r[0]
-    r = depo.oku("SELECT * FROM sahne WHERE puanlandi IS NULL AND atlandi = 0 "
+    r = store.oku("SELECT * FROM sahne WHERE puanlandi IS NULL AND atlandi = 0 "
                  "ORDER BY RANDOM() LIMIT 1")
     if not r:
         return None
@@ -172,28 +172,28 @@ def puanla(sahne_id: int, kazanan_id: int | None, puanlar: dict[int, dict],
         alan = ", ".join(f"{b}=?" for b in BOYUTLAR if b in p)
         if not alan:
             continue
-        depo.yaz(f"UPDATE aday SET {alan} WHERE id=?",
+        store.yaz(f"UPDATE aday SET {alan} WHERE id=?",
                  [max(0, min(5, int(p[b]))) for b in BOYUTLAR if b in p] + [int(aday_id)])
-    depo.yaz("UPDATE sahne SET kazanan_id=?, notlar=?, puanlandi=? WHERE id=?",
+    store.yaz("UPDATE sahne SET kazanan_id=?, notlar=?, puanlandi=? WHERE id=?",
              (kazanan_id, notlar, time.time(), sahne_id))
 
 
 def atla(sahne_id: int) -> None:
-    depo.yaz("UPDATE sahne SET atlandi=1 WHERE id=?", (sahne_id,))
+    store.yaz("UPDATE sahne SET atlandi=1 WHERE id=?", (sahne_id,))
 
 
 # ---- istatistik ve dışa aktarım -----------------------------------------
 
 def istatistik() -> dict:
-    t = depo.tek("""SELECT COUNT(*) AS toplam,
+    t = store.tek("""SELECT COUNT(*) AS toplam,
         SUM(CASE WHEN puanlandi IS NOT NULL THEN 1 ELSE 0 END) AS puanli,
         SUM(atlandi) AS atlanan,
         SUM(CASE WHEN puanlandi IS NULL AND atlandi=0 THEN 1 ELSE 0 END) AS bekleyen
         FROM sahne""") or {}
-    ort = depo.tek(f"""SELECT {', '.join(f'ROUND(AVG(NULLIF({b},0)),2) AS {b}' for b in BOYUTLAR)},
+    ort = store.tek(f"""SELECT {', '.join(f'ROUND(AVG(NULLIF({b},0)),2) AS {b}' for b in BOYUTLAR)},
         COUNT(*) AS aday, ROUND(SUM(usd),4) AS usd FROM aday""") or {}
-    cift = depo.tek("SELECT COUNT(*) AS n FROM sahne WHERE kazanan_id IS NOT NULL") or {}
-    duz = depo.tek("SELECT COUNT(*) AS n FROM aday WHERE duzeltme IS NOT NULL AND duzeltme != ''") or {}
+    cift = store.tek("SELECT COUNT(*) AS n FROM sahne WHERE kazanan_id IS NOT NULL") or {}
+    duz = store.tek("SELECT COUNT(*) AS n FROM aday WHERE duzeltme IS NOT NULL AND duzeltme != ''") or {}
     return {"duzeltme": duz.get("n") or 0,
             "sahne": {k: (v or 0) for k, v in t.items()},
             "boyut": {b: ort.get(b) for b in BOYUTLAR},
@@ -209,19 +209,19 @@ def disa_aktar(bicim: str = "dpo", min_puan: int = 4) -> list[dict]:
        bicim=olcum-> {baglam, gercek}            (altın standartlı ölçüm kümesi)"""
     if bicim == "olcum":
         return [{"baglam": r["baglam"], "gercek": r["gercek_cevap"]}
-                for r in depo.oku("SELECT baglam, gercek_cevap FROM sahne "
+                for r in store.oku("SELECT baglam, gercek_cevap FROM sahne "
                                   "WHERE mod='gercek' AND gercek_cevap IS NOT NULL")]
     if bicim == "sft":
         ort = " + ".join(BOYUTLAR)
         return [{"baglam": r["baglam"], "cevap": r["metin"]}
-                for r in depo.oku(f"""SELECT s.baglam, a.metin FROM aday a
+                for r in store.oku(f"""SELECT s.baglam, a.metin FROM aday a
                     JOIN sahne s ON s.id=a.sahne_id
                     WHERE a.metin IS NOT NULL AND a.metin != ''
                       AND ({ort})/5.0 >= ?""", (min_puan,))]
     # dpo
     out = []
-    for s in depo.oku("SELECT * FROM sahne WHERE kazanan_id IS NOT NULL"):
-        adaylar = depo.oku("SELECT * FROM aday WHERE sahne_id=?", (s["id"],))
+    for s in store.oku("SELECT * FROM sahne WHERE kazanan_id IS NOT NULL"):
+        adaylar = store.oku("SELECT * FROM aday WHERE sahne_id=?", (s["id"],))
         kaz = next((a for a in adaylar if a["id"] == s["kazanan_id"]), None)
         if not kaz:
             continue
@@ -301,7 +301,7 @@ async def sahne_uret_yeni(n: int = 6) -> int:
                     if l.strip() and ":" in l and not l.strip().startswith("Efecan:")]
         if len(satirlar) < 2:
             continue
-        depo.yaz("INSERT INTO sahne (olusturuldu, mod, baglam, kaynak) VALUES (?,?,?,?)",
+        store.yaz("INSERT INTO sahne (olusturuldu, mod, baglam, kaynak) VALUES (?,?,?,?)",
                  (time.time(), "yeni", "\n".join(satirlar[:4]), "uretim"))
         eklendi += 1
     return eklendi
@@ -309,21 +309,21 @@ async def sahne_uret_yeni(n: int = 6) -> int:
 
 async def tek_cevap(sahne_id: int) -> dict:
     """Sahne icin TEK cevap uretir (4 aday yerine). Zaten varsa onu dondurur."""
-    var = depo.oku("SELECT * FROM aday WHERE sahne_id=? ORDER BY id LIMIT 1", (sahne_id,))
+    var = store.oku("SELECT * FROM aday WHERE sahne_id=? ORDER BY id LIMIT 1", (sahne_id,))
     if var:
         return var[0]
-    s = depo.tek("SELECT * FROM sahne WHERE id=?", (sahne_id,))
+    s = store.tek("SELECT * FROM sahne WHERE id=?", (sahne_id,))
     if not s:
         raise ValueError("sahne yok")
     haric = {int(s["kaynak"])} if s["mod"] == "gercek" and str(s["kaynak"]).isdigit() else None
     a = await _tek_aday(s["baglam"], haric, TARIFLER[0])
-    import ayarlar as _ay
-    yeni_id = depo.yaz(
+    import settings as _ay
+    yeni_id = store.yaz(
         "INSERT INTO aday (sahne_id, metin, model, ayar_imza, uretim, ms, "
         "tok_giris, tok_cache, tok_cikis, usd) VALUES (?,?,?,?,?,?,?,?,?,?)",
         (sahne_id, a["metin"], A.ANTHROPIC_MODEL, _ay.imza(), a["uretim"], a["ms"],
          a["tok_giris"], a["tok_cache"], a["tok_cikis"], a["usd"]))
-    return depo.tek("SELECT * FROM aday WHERE id=?", (yeni_id,))
+    return store.tek("SELECT * FROM aday WHERE id=?", (yeni_id,))
 
 
 def geribildirim(sahne_id: int, aday_id: int, oy: int,
@@ -335,10 +335,10 @@ def geribildirim(sahne_id: int, aday_id: int, oy: int,
       * o turda kullanilan ornekler oya gore +1 / -1 kalite alir
     """
     oy = max(-1, min(1, int(oy)))
-    depo.yaz("UPDATE aday SET oy=?, etiket=?, duzeltme=? WHERE id=?",
+    store.yaz("UPDATE aday SET oy=?, etiket=?, duzeltme=? WHERE id=?",
              (oy, json.dumps(etiketler or [], ensure_ascii=False),
               (duzeltme or "").strip(), aday_id))
-    depo.yaz("UPDATE sahne SET kazanan_id=?, puanlandi=? WHERE id=?",
+    store.yaz("UPDATE sahne SET kazanan_id=?, puanlandi=? WHERE id=?",
              (aday_id if oy > 0 else None, time.time(), sahne_id))
 
     sonuc = {"havuza_eklendi": False, "ornek_puanlandi": 0}
@@ -350,8 +350,8 @@ def geribildirim(sahne_id: int, aday_id: int, oy: int,
             log.exception("duzeltme havuza yazilamadi")
     # 2) kullanilan orneklere kalite puani
     try:
-        a = depo.tek("SELECT uretim FROM aday WHERE id=?", (aday_id,))
-        s = depo.tek("SELECT baglam FROM sahne WHERE id=?", (sahne_id,))
+        a = store.tek("SELECT uretim FROM aday WHERE id=?", (aday_id,))
+        s = store.tek("SELECT baglam FROM sahne WHERE id=?", (sahne_id,))
         if s and oy:
             ex = brain.pick_examples(s["baglam"])   # ayni secim mantigi
             sonuc["ornek_puanlandi"] = ornek_puanla(ex, 1 if oy > 0 else -1)
@@ -362,12 +362,12 @@ def geribildirim(sahne_id: int, aday_id: int, oy: int,
 
 def sirada_yeni() -> dict | None:
     """Once cevabi bilinmeyen (uretilmis) sahneler — insan katkisinin oldugu yer."""
-    r = depo.oku("SELECT * FROM sahne WHERE puanlandi IS NULL AND atlandi=0 "
+    r = store.oku("SELECT * FROM sahne WHERE puanlandi IS NULL AND atlandi=0 "
                  "AND mod='yeni' ORDER BY RANDOM() LIMIT 1")
     if r:
         r[0]["secim"] = "yeni"
         return r[0]
-    r = depo.oku("SELECT * FROM sahne WHERE puanlandi IS NULL AND atlandi=0 "
+    r = store.oku("SELECT * FROM sahne WHERE puanlandi IS NULL AND atlandi=0 "
                  "AND mod='tekrar' ORDER BY RANDOM() LIMIT 1")
     if r:
         r[0]["secim"] = "tekrar"
@@ -386,7 +386,7 @@ def disa_aktar2(bicim: str = "sft") -> list[dict]:
        dpo  -> duzeltme kazanan / modelin cevabi kaybeden"""
     if bicim == "dpo":
         out = []
-        for a in depo.oku("SELECT a.*, s.baglam FROM aday a JOIN sahne s ON s.id=a.sahne_id "
+        for a in store.oku("SELECT a.*, s.baglam FROM aday a JOIN sahne s ON s.id=a.sahne_id "
                           "WHERE a.duzeltme IS NOT NULL AND a.duzeltme != ''"):
             if (a["metin"] or "") == a["duzeltme"]:
                 continue
@@ -394,7 +394,7 @@ def disa_aktar2(bicim: str = "sft") -> list[dict]:
                         "elenen": a["metin"] or "[SUS]"})
         return out
     out = bedava_sft()
-    for a in depo.oku("SELECT a.duzeltme, a.metin, a.oy, s.baglam FROM aday a "
+    for a in store.oku("SELECT a.duzeltme, a.metin, a.oy, s.baglam FROM aday a "
                       "JOIN sahne s ON s.id=a.sahne_id "
                       "WHERE (a.duzeltme IS NOT NULL AND a.duzeltme != '') OR a.oy > 0"):
         cevap = a["duzeltme"] or a["metin"]
@@ -435,12 +435,12 @@ def ornek_puanla(ornekler: list[dict], delta: int) -> int:
         a = _anahtar(o.get("reply"))
         if not a:
             continue
-        var = depo.tek("SELECT id, kalite FROM ornek WHERE reply=?", (a,))
+        var = store.tek("SELECT id, kalite FROM ornek WHERE reply=?", (a,))
         if var:
-            depo.yaz("UPDATE ornek SET kalite=kalite+?, secildi=secildi+1, son_secim=? WHERE id=?",
+            store.yaz("UPDATE ornek SET kalite=kalite+?, secildi=secildi+1, son_secim=? WHERE id=?",
                      (delta, time.time(), var["id"]))
         else:
-            depo.yaz("INSERT INTO ornek (ctx, reply, kaynak, kalite, secildi, son_secim) "
+            store.yaz("INSERT INTO ornek (ctx, reply, kaynak, kalite, secildi, son_secim) "
                      "VALUES (?,?,?,?,1,?)",
                      (json.dumps(o.get("ctx") or [], ensure_ascii=False), a,
                       "oy", delta, time.time()))
@@ -451,7 +451,7 @@ def ornek_puanla(ornekler: list[dict], delta: int) -> int:
 def zehirli_ornekler() -> set[str]:
     """Tekrar tekrar kotu sonuc veren replikler — prompta girmesinler."""
     return {r["reply"] for r in
-            depo.oku("SELECT reply FROM ornek WHERE kalite <= ?", (ZEHIRLI_ESIK,))}
+            store.oku("SELECT reply FROM ornek WHERE kalite <= ?", (ZEHIRLI_ESIK,))}
 
 
 def duzeltmeyi_havuza(sahne_id: int, duzeltme: str) -> bool:
@@ -459,13 +459,13 @@ def duzeltmeyi_havuza(sahne_id: int, duzeltme: str) -> bool:
     duzeltme = (duzeltme or "").strip()
     if not duzeltme:
         return False
-    s = depo.tek("SELECT baglam FROM sahne WHERE id=?", (sahne_id,))
+    s = store.tek("SELECT baglam FROM sahne WHERE id=?", (sahne_id,))
     if not s:
         return False
     ctx = [l for l in (s["baglam"] or "").split("\n") if l.strip()]
     if not ctx:
         return False
-    import kayit as _k
+    import recorder as _k
     n = _k.havuza_yaz([{"ctx": ctx[-3:], "reply": duzeltme}])
     if n:
         brain.POOL = brain.load_pool()      # calisan bota aninda yansisin

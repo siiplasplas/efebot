@@ -22,12 +22,13 @@ from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
+import paths
 
 load_dotenv(override=True)
 log = logging.getLogger("efebot.ses")
 ROOT = Path(__file__).parent
-KLASOR = Path(os.getenv("SESLER_KLASOR") or ROOT / "sesler")
-KAYITLAR = Path(os.getenv("KAYITLAR_KLASOR") or ROOT / "kayitlar")
+KLASOR = paths.AUDIO
+KAYITLAR = paths.RECORDINGS
 FFMPEG = os.getenv("FFMPEG_PATH", "ffmpeg")
 KLASOR.mkdir(exist_ok=True)
 
@@ -152,7 +153,7 @@ def kayit_listesi() -> list[dict]:
 
 
 def klip_kes(kayit: str, baslangic: float, uzunluk: float, ad: str) -> dict:
-    """kayitlar/<kayit> içinden kesit alıp kütüphaneye ekler — GERÇEK ses."""
+    """kayitlar/<kayit> içinden kesit alıp kütüphaneye ekler — GERÇEK audio."""
     kaynak = (KAYITLAR / Path(kayit).name).resolve()
     if not str(kaynak).startswith(str(KAYITLAR.resolve())) or not kaynak.exists():
         raise ValueError("kayıt bulunamadı")
@@ -324,7 +325,7 @@ def kesit_akit(kayit: str, baslangic: float, uzunluk: float) -> bytes:
 # kullanici o pencereyi Go Live ile paylasiyor, panelden hangi videonun oynayacagi
 # secilıyor. Sonuc ayni, hesap riski yok.
 
-VIDEO = Path(os.getenv("VIDEOLAR_KLASOR") or ROOT / "videolar")
+VIDEO = paths.VIDEO
 VIDEO.mkdir(exist_ok=True)
 VIDEO_UZANTI = (".mp4", ".webm", ".mkv", ".mov", ".m4v")
 

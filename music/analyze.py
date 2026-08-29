@@ -1,7 +1,10 @@
+import sys
 import subprocess, os, glob, numpy as np, soundfile as sf, json
 
-SRC = os.getenv("SESLER_KLASOR") or os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sesler")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import paths  # noqa: E402
+
+SRC = str(paths.AUDIO)
 OUT = "wav"
 os.makedirs(OUT, exist_ok=True)
 SR = 44100
