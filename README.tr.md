@@ -46,6 +46,9 @@ Görüntüler `screenshots.py` ile üretiliyor, elle çekilmiyor.
 
 Discord, Mart 2026'dan beri tüm ses kanallarında **DAVE uçtan uca şifreleme** kullanıyor. `discord.py` + `discord-ext-voice-recv` ses gönderebiliyor ama gelen sesi çözemiyor (her paket "corrupted stream"). Alım tarafını düzelten tek çalışan Python yolu py-cord'un [#3159](https://github.com/Pycord-Development/pycord/pull/3159) dalı + `davey`.
 
+> Sadece bu alım sorunu için geldiysen, en küçük çalışan örnek ayrı bir
+> depoda: [discord-dave-voice-receive](https://github.com/siiplasplas/discord-dave-voice-receive)
+
 ## Kurulum
 
 ```bash

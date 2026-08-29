@@ -52,6 +52,10 @@ working Python path for the receive side is py-cord's
 [#3159](https://github.com/Pycord-Development/pycord/pull/3159) branch plus
 `davey`.
 
+> If that receive problem is *all* you came for, the minimal working
+> example is its own repository:
+> [discord-dave-voice-receive](https://github.com/siiplasplas/discord-dave-voice-receive)
+
 ---
 
 ## Install
