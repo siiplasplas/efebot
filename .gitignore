@@ -1,17 +1,54 @@
-# gizli
+# --- sirlar --------------------------------------------------------------
+# .env* kaliba dikkat: ".env.yedek" gibi elle alinmis kopyalar da gercek
+# anahtar tasiyor. Tek tek saymak yerine hepsini kapatip ornegi geri aciyoruz.
 .env
-persona/efecan.md
-persona/ornekler.md
+.env.*
+!.env.example
 
-# ses kayıtları / transkriptler (özel veri)
+# --- ozel veri -----------------------------------------------------------
+# Persona dosyalari ve ornek havuzu gercek bir insanin konusmalarindan
+# uretiliyor; kayitlar ve veritabani da oyle. Hicbiri paylasilmaz.
+persona/*
+!persona/ornek_persona.md
+efebot.db
+efebot.db-*
+*.db
+*.db-shm
+*.db-wal
 kayitlar/
+oturumlar/
+videolar/
+sesler/
+klipler/
+
+# ses/goruntu
 *.wav
 *.flac
 *.mp3
 *.ogg
+*.opus
+*.mp4
 
-# python
+# --- calisma artiklari ---------------------------------------------------
+# Elle alinmis surum yedekleri: bot2.py.p3, brain.py.yedek gibi.
+*.p[0-9]
+*.yedek
+*.bak
+yapi.txt
+siniflar.txt
+
+# --- python --------------------------------------------------------------
 .venv/
 .venv2/
+venv/
 __pycache__/
 *.pyc
+*.egg-info/
+build/
+dist/
+
+# tek seferlik olcum betikleri
+muzik/olc*.py
+
+# eski tasarim maketi - canli arayuz panel_ui.html
+panel_tasarim.html

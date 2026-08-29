@@ -1,0 +1,1402 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Efebot Kontrol Merkezi</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='3' y='4' width='4' height='6' fill='%23e8e6d6'/%3E%3Crect x='9' y='1' width='4' height='9' fill='%23e8e6d6'/%3E%3Crect x='15' y='6' width='4' height='4' fill='%23e8e6d6'/%3E%3Crect x='3' y='12' width='4' height='6' fill='%23ff7a1a'/%3E%3Crect x='9' y='12' width='4' height='9' fill='%23ff7a1a'/%3E%3Crect x='15' y='12' width='4' height='4' fill='%23ff7a1a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@400;500;600;700;800&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#15170e; --panel:#1d2013; --panel2:#23271687; --line:#333824; --line2:#414731;
+  --ink:#e8e6d6; --mut:#9a9c86; --faint:#6d7059;
+  --air:#ff7a1a; --air-ink:#1a0e02; --ok:#8db829; --ok-ink:#141a03; --money:#d9a514;
+  --bad:#e05545; --sel:#ff7a1a2b; --focus:#ffb056;
+  --mono:'Spline Sans Mono',ui-monospace,Menlo,Consolas,monospace;
+  --ui:'Sofia Sans Condensed','Arial Narrow',Arial,sans-serif;
+}
+[data-theme="light"]{
+  --bg:#f1f0e6; --panel:#faf9f1; --panel2:#e9e8da; --line:#d4d2bd; --line2:#bdbba4;
+  --ink:#23261a; --mut:#6a6c55; --faint:#9a9c86;
+  --air:#e05e00; --air-ink:#fff; --ok:#5c7d12; --ok-ink:#fff; --money:#9c7508;
+  --bad:#c23a2b; --sel:#e05e0022; --focus:#c85400;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme]){
+    --bg:#f1f0e6; --panel:#faf9f1; --panel2:#e9e8da; --line:#d4d2bd; --line2:#bdbba4;
+    --ink:#23261a; --mut:#6a6c55; --faint:#9a9c86;
+    --air:#e05e00; --air-ink:#fff; --ok:#5c7d12; --ok-ink:#fff; --money:#9c7508;
+    --bad:#c23a2b; --sel:#e05e0022; --focus:#c85400;
+  }
+}
+*{box-sizing:border-box} html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:16px;line-height:1.35}
+a{color:var(--air)} a:hover{color:var(--focus)}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---- header ---- */
+header{display:flex;align-items:stretch;gap:0;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.brand{display:flex;align-items:center;gap:10px;padding:0 18px;border-right:1px solid var(--line);font-weight:800;font-size:19px;letter-spacing:.06em}
+.brand svg{display:block}
+.statusbar{display:flex;align-items:center;gap:22px;padding:10px 18px;flex:1;min-width:0}
+.stat{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.stat b{font-weight:700}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--faint);flex:none}
+.dot.on{background:var(--ok);box-shadow:0 0 0 3px color-mix(in oklab,var(--ok) 25%,transparent)}
+.onair{display:none;align-items:center;gap:8px;background:var(--air);color:var(--air-ink);font-weight:800;padding:4px 12px;letter-spacing:.08em}
+.onair.show{display:flex;animation:blink 1.1s steps(2) infinite}
+@keyframes blink{50%{opacity:.55}}
+.money{font-family:var(--mono);font-size:14px;color:var(--money)}
+.themebtn{border:1px solid var(--line);background:none;padding:4px 10px;cursor:pointer;color:var(--mut);align-self:center;margin-right:12px}
+.themebtn:hover{color:var(--ink);border-color:var(--line2)}
+nav{display:flex;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:49px;z-index:5}
+nav button{background:none;border:0;border-right:1px solid var(--line);padding:9px 20px;cursor:pointer;color:var(--mut);font-weight:600;font-size:16px;letter-spacing:.02em}
+nav button[aria-selected="true"]{color:var(--ink);box-shadow:inset 0 -3px 0 var(--air)}
+nav button:hover{color:var(--ink)}
+nav .kbd-hint{margin-left:auto;align-self:center;color:var(--faint);font-family:var(--mono);font-size:12px;padding-right:16px;border:0}
+
+main{padding:18px;max-width:1720px;margin:0 auto}
+section[data-tab]{display:none}
+section[data-tab].act{display:block}
+h2{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin:0 0 10px}
+.card{background:var(--panel);border:1px solid var(--line);padding:14px}
+.mono{font-family:var(--mono)}
+kbd{font-family:var(--mono);font-size:12px;border:1px solid var(--line2);border-bottom-width:2px;padding:1px 6px;border-radius:3px;color:var(--mut);background:var(--panel2)}
+
+/* ---- kokpit ---- */
+.kokpit{display:grid;grid-template-columns:380px 1fr;gap:14px;align-items:start}
+.kcol{display:grid;gap:14px}
+textarea{width:100%;background:var(--bg);border:1px solid var(--line2);color:var(--ink);padding:10px;resize:vertical;min-height:64px;font-size:17px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{background:var(--panel2);border:1px solid var(--line2);padding:8px 14px;cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--mut)}
+.btn.primary{background:var(--ok);border-color:var(--ok);color:var(--ok-ink);font-weight:700}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn.ghost{background:none}
+.kesbtn{width:100%;margin-top:12px;background:none;border:2px solid var(--air);color:var(--air);font-weight:800;font-size:17px;padding:12px;cursor:pointer;letter-spacing:.06em}
+.kesbtn:hover,.kesbtn.hot{background:var(--air);color:var(--air-ink)}
+.switch{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.switch input{position:absolute;opacity:0;width:0}
+.tr{width:34px;height:19px;border-radius:10px;background:var(--line2);position:relative;flex:none;transition:background .15s}
+.tr::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:var(--bg);transition:left .15s}
+.switch input:checked + .tr{background:var(--ok)}
+.switch input:checked + .tr::after{left:17px}
+.switch input:focus-visible + .tr{outline:2px solid var(--focus);outline-offset:2px}
+.hintline{color:var(--mut);font-size:14px;margin-top:6px}
+.chanlist{display:grid;gap:6px}
+.chan{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--line);background:var(--bg)}
+.chan .who{color:var(--mut);font-size:14px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chan.inn{border-color:var(--ok)}
+.chan .btn{padding:4px 12px;font-size:14px}
+
+.padgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px}
+.pad{position:relative;border:1px solid var(--line2);background:var(--panel2);text-align:left;cursor:pointer;padding:0;overflow:hidden}
+.pad .main{display:block;width:100%;background:none;border:0;padding:14px 12px 8px;text-align:left;cursor:pointer;font-weight:700;font-size:17px;min-height:58px}
+.pad .sub{display:flex;justify-content:space-between;align-items:center;padding:0 8px 8px;color:var(--mut);font-family:var(--mono);font-size:12px}
+.pad .lis{background:none;border:1px solid var(--line2);color:var(--mut);cursor:pointer;padding:2px 8px;font-size:12px}
+.pad .lis:hover{color:var(--ink);border-color:var(--mut)}
+.pad:hover{border-color:var(--air)}
+.pad .prog{position:absolute;left:0;top:0;height:3px;width:0;background:var(--air)}
+.pad.playing{border-color:var(--air)}
+.pad.playing .prog{transition:width linear}
+
+.cand{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.cand:last-child{border-bottom:0}
+.cand input[type=checkbox]{width:16px;height:16px;accent-color:var(--ok)}
+.cand .txt{flex:1;min-width:0}
+.cand .len{font-family:var(--mono);font-size:12px;color:var(--mut)}
+.wave{display:flex;gap:2px;align-items:flex-end;height:18px;width:64px;flex:none}
+.wave i{flex:1;background:var(--faint);min-height:2px}
+.cand.playing .wave i{background:var(--air)}
+.inline-form{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+.inline-form input{background:var(--bg);border:1px solid var(--line2);padding:8px 10px}
+.inline-form.url{grid-template-columns:2fr 1fr 1fr auto}
+label.fld{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+
+/* ---- canlı ---- */
+.canli{display:grid;grid-template-columns:1fr 340px;gap:14px;align-items:start}
+.feed{display:grid;gap:0;max-height:70vh;overflow:auto}
+.turn{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.turn .who{font-weight:700;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.turn.bot .who{color:var(--air)}
+.turn.bot{background:var(--panel2)}
+.turn .meta{display:block;font-family:var(--mono);font-size:12px;color:var(--faint);margin-top:4px}
+.turn.sus .say{color:var(--faint);font-style:italic}
+.turn.new{animation:slidein .3s ease-out}
+@keyframes slidein{from{opacity:0;transform:translateY(-6px)}}
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.counter{border:1px solid var(--line);background:var(--panel);padding:10px 12px}
+.counter b{display:block;font-family:var(--mono);font-size:22px;font-weight:600}
+.counter span{color:var(--mut);font-size:13px}
+.latbar{display:flex;height:22px;overflow:hidden;margin:8px 0 4px}
+.latbar i{display:block;height:100%}
+.latlegend{display:grid;gap:3px;font-family:var(--mono);font-size:12px;color:var(--mut)}
+.latlegend em{font-style:normal;display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+
+/* ---- eğitim ---- */
+.egitim{max-width:760px;margin:2vh auto 0}
+.eg-progress{display:flex;justify-content:space-between;color:var(--mut);font-family:var(--mono);font-size:13px;margin-bottom:10px}
+.eg-ctx{border:1px solid var(--line);border-bottom:0;background:var(--bg);padding:14px 18px;display:grid;gap:8px}
+.eg-ctx .l{display:grid;grid-template-columns:100px 1fr;gap:12px;color:var(--mut)}
+.eg-ctx .l b{font-weight:700;color:var(--faint)}
+.eg-ans{border:1px solid var(--line2);background:var(--panel);padding:22px 18px;font-size:22px;font-weight:600;line-height:1.4}
+.eg-ans .tag{display:block;font-size:12px;font-family:var(--mono);color:var(--air);letter-spacing:.1em;margin-bottom:8px}
+.eg-acts{display:flex;gap:10px;margin-top:14px}
+.eg-acts .btn{flex:1;padding:13px;font-size:17px;font-weight:700;text-align:center}
+.eg-acts .iyi{border-color:var(--ok);color:var(--ok)} .eg-acts .iyi:hover,.eg-acts .iyi.on{background:var(--ok);color:var(--ok-ink)}
+.eg-acts .kotu{border-color:var(--bad);color:var(--bad)} .eg-acts .kotu:hover,.eg-acts .kotu.on{background:var(--bad);color:#fff}
+.eg-acts .btn kbd{margin-left:8px;opacity:.7}
+.labels{display:none;flex-wrap:wrap;gap:8px;margin-top:12px}
+.labels.show{display:flex}
+.labels button{background:none;border:1px solid var(--line2);padding:6px 12px;cursor:pointer;color:var(--mut)}
+.labels button.on{border-color:var(--bad);color:var(--bad);background:color-mix(in oklab,var(--bad) 12%,transparent)}
+.duz{margin-top:14px}
+.duz textarea{border-color:var(--money);min-height:56px}
+.duz .cap{color:var(--money);font-weight:700;font-size:14px;margin-bottom:4px;display:flex;justify-content:space-between}
+.eg-save{display:flex;gap:10px;margin-top:14px}
+.eg-save .btn{padding:11px 18px}
+.eg-done{color:var(--ok);font-family:var(--mono);font-size:13px;min-height:18px;margin-top:8px}
+
+/* ---- arşiv ---- */
+.arsiv{display:grid;grid-template-columns:minmax(420px,1fr) minmax(380px,1.1fr);gap:14px;align-items:start}
+.arsiv input[type=search]{width:100%;background:var(--bg);border:1px solid var(--line2);padding:8px 10px;margin-bottom:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{color:var(--faint);font-size:12px;letter-spacing:.08em;text-transform:uppercase;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line2)}
+td{padding:7px 8px;border-bottom:1px solid var(--line);cursor:pointer;vertical-align:top}
+td.num,th.num{font-family:var(--mono);font-size:13px;text-align:right;white-space:nowrap}
+tr.sel td{background:var(--sel)}
+tr:hover td{background:var(--panel2)}
+td .ans{display:block;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vote{font-family:var(--mono)} .vote.up{color:var(--ok)} .vote.dn{color:var(--bad)}
+.det h3{margin:0 0 4px;font-size:18px}
+.det .metrics{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:13px;color:var(--mut);margin-bottom:12px}
+.exlist{display:grid;gap:6px;margin-bottom:12px}
+.ex{display:flex;justify-content:space-between;gap:10px;border:1px solid var(--line);padding:6px 10px;font-size:14px}
+.ex .sc{font-family:var(--mono);color:var(--money);flex:none}
+.prompt{background:var(--bg);border:1px solid var(--line);padding:12px;font-family:var(--mono);font-size:12.5px;line-height:1.6;max-height:340px;overflow:auto;white-space:pre-wrap;color:var(--mut)}
+.votebtns{display:flex;gap:8px;margin:10px 0}
+
+/* ---- ayarlar ---- */
+.ayarlar{display:grid;grid-template-columns:1fr 300px;gap:14px;align-items:start}
+.setgroups{display:grid;gap:14px}
+.setting{display:grid;grid-template-columns:minmax(220px,1fr) 220px 30px;gap:14px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
+.setting:last-child{border-bottom:0}
+.setting .nm{font-weight:700}
+.setting .nm .chg{display:none;color:var(--money);font-family:var(--mono);font-size:11px;margin-left:8px;letter-spacing:.05em}
+.setting.changed .nm .chg{display:inline}
+.setting .ds{color:var(--mut);font-size:13.5px;margin-top:3px;text-wrap:pretty}
+.setting .ctl{display:grid;gap:4px;justify-items:stretch}
+.setting .val{font-family:var(--mono);font-size:13px;color:var(--ink);text-align:right}
+.setting input[type=range]{width:100%;accent-color:var(--air)}
+.setting input[type=number],.setting input[type=text],.setting select{background:var(--bg);border:1px solid var(--line2);padding:6px 8px;width:100%}
+.setting .undo{background:none;border:0;color:var(--money);cursor:pointer;font-size:15px;visibility:hidden;padding:2px}
+.setting.changed .undo{visibility:visible}
+.applied{font-family:var(--mono);font-size:11px;color:var(--ok);opacity:0;transition:opacity .3s}
+.applied.show{opacity:1}
+.histori{display:grid;gap:0;font-size:13px;max-height:70vh;overflow:auto}
+.histori .h{padding:8px 0;border-bottom:1px solid var(--line);color:var(--mut)}
+.histori .h b{color:var(--ink)} .histori .h .t{font-family:var(--mono);font-size:11px;color:var(--faint);display:block}
+.livecap{display:flex;align-items:center;gap:8px;color:var(--ok);font-size:13px;font-family:var(--mono);margin-bottom:12px}
+
+/* ---- maliyet ---- */
+.maliyet{display:grid;grid-template-columns:1fr 320px;gap:14px;align-items:start}
+canvas{width:100%;height:auto;display:block}
+.ratios{display:grid;gap:10px}
+.ratio{border:1px solid var(--line);background:var(--panel);padding:12px}
+.ratio b{font-family:var(--mono);font-size:24px;font-weight:600;display:block}
+.ratio span{color:var(--mut);font-size:13px}
+.bar{height:6px;background:var(--panel2);margin-top:8px}
+.bar i{display:block;height:100%;background:var(--money)}
+
+@media (max-width:1100px){
+  .kokpit,.canli,.arsiv,.ayarlar,.maliyet{grid-template-columns:1fr}
+  .statusbar{flex-wrap:wrap;gap:10px}
+  nav{overflow-x:auto}
+}
+
+/* --- gercek API entegrasyonu icin eklenenler --- */
+#tost{position:fixed;right:18px;bottom:18px;z-index:60;padding:10px 16px;border-radius:4px;
+ background:var(--air);color:var(--air-ink);font-weight:600;font-size:15px;
+ opacity:0;transform:translateY(6px);transition:opacity .18s,transform .18s;pointer-events:none}
+#tost.show{opacity:1;transform:none}
+#tost.kotu{background:var(--bad);color:#fff}
+.modrow{margin-top:10px;gap:18px;flex-wrap:wrap;align-items:center;padding:9px 12px;
+ background:var(--panel2);border:1px solid var(--line);border-radius:4px}
+.modrow .switch>span:last-child{display:flex;flex-direction:column;line-height:1.15}
+.modrow.kapali{border-color:var(--bad);background:#e0554518}
+.modrow.kapali #konusmaLbl{color:var(--bad)}
+.modrow.kapali #konusmaHint{color:var(--bad)}
+/* Izgara ogeleri varsayilan olarak min-content'in altina inemez; sol sutun
+   380px sabit oldugu icin icerideki select/kaydirici sutunu sisirip sag
+   sutunun ustune biniyordu. min-width:0 buna izin verir. */
+.kcol{min-width:0}
+.kcol .card{min-width:0;overflow-wrap:anywhere}
+.inline-form>*{min-width:0}
+.inline-form select,.inline-form input{max-width:100%}
+.inline-form.kes{grid-template-columns:1fr 1fr auto;grid-auto-rows:auto}
+.inline-form.kes>label:first-child{grid-column:1/-1}
+.fld.vol{flex:1 1 120px;min-width:110px}
+.fld.vol input[type=range]{width:100%;accent-color:var(--air)}
+.pad .bas{width:44px;padding:1px 4px;font-family:var(--mono);font-size:11px;
+ background:var(--panel2);color:var(--mut);border:1px solid var(--line);border-radius:3px;text-align:right}
+.pad .bas:focus-visible{outline:2px solid var(--focus)}
+.pad .sub{display:flex;align-items:center;gap:5px}
+.pad .lis.dn{color:var(--faint)}
+.pad .lis.dn:hover{color:var(--bad)}
+.inline-form.up{margin-top:10px}
+.inline-form.up input[type=file]{font-size:12px;color:var(--mut)}
+#arsivBody tr.sel{background:var(--sel)}
+.exlist{display:flex;flex-direction:column;gap:6px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="24" height="24" viewBox="0 0 22 22" aria-hidden="true">
+      <rect x="3" y="4" width="4" height="6" fill="var(--ink)"/>
+      <rect x="9" y="1" width="4" height="9" fill="var(--ink)"/>
+      <rect x="15" y="6" width="4" height="4" fill="var(--ink)"/>
+      <rect x="3" y="12" width="4" height="6" fill="var(--air)"/>
+      <rect x="9" y="12" width="4" height="9" fill="var(--air)"/>
+      <rect x="15" y="12" width="4" height="4" fill="var(--air)"/>
+    </svg>
+    EFEBOT
+  </div>
+  <div class="statusbar">
+    <span class="stat"><span class="dot on" id="chanDot"></span><span id="chanStat"></span></span>
+    <span class="onair" id="onair"><svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="currentColor"/></svg><span data-i18n="hd.speaking">KONUŞUYOR</span></span>
+    <span class="stat mono" style="font-size:13px;color:var(--mut)" id="latStat"></span>
+    <span class="stat money" id="costStat"></span>
+  </div>
+  <button class="themebtn" id="dilBtn" title="Dil / Language">EN</button>
+  <button class="themebtn" id="themeBtn" data-i18n-title="th.title"></button>
+</header>
+<nav id="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-t="kokpit" data-i18n="nav.kokpit">Kokpit</button>
+  <button role="tab" aria-selected="false" data-t="canli" data-i18n="nav.canli">Canlı</button>
+  <button role="tab" aria-selected="false" data-t="egitim" data-i18n="nav.egitim">Eğitim odası</button>
+  <button role="tab" aria-selected="false" data-t="arsiv" data-i18n="nav.arsiv">Arşiv</button>
+  <button role="tab" aria-selected="false" data-t="ayarlar" data-i18n="nav.ayarlar">Ayarlar</button>
+  <button role="tab" aria-selected="false" data-t="kayitlar" data-i18n="nav.kayitlar">Kayıtlar</button>
+  <button role="tab" aria-selected="false" data-t="maliyet" data-i18n="nav.maliyet">Maliyet</button>
+  <span class="kbd-hint"><span data-i18n="hd.tabHint"></span> Alt+1…7</span>
+</nav>
+<main>
+
+<!-- ================= KOKPİT ================= -->
+<section data-tab="kokpit" class="act">
+  <div class="kokpit">
+    <div class="kcol">
+      <div class="card">
+        <h2 data-i18n="say.title">Konuştur</h2>
+        <textarea id="sayText" data-i18n-ph="say.ph"></textarea>
+        <div class="row" style="margin-top:10px;justify-content:space-between">
+          <label class="switch" data-i18n-title="say.selfTitle">
+            <input type="checkbox" id="asSelf">
+            <span class="tr"></span>
+            <span data-i18n="say.self">Kendi lafıymış gibi</span>
+          </label>
+          <span class="row" style="gap:8px">
+            <button class="btn ghost" id="previewBtn" data-i18n="say.preview">Önce ben duyayım</button>
+            <button class="btn primary" id="sayBtn" data-i18n="say.do">Söylet</button>
+          </span>
+        </div>
+        <div class="hintline" id="selfHint" data-i18n="say.selfOff"></div>
+        <div class="row modrow" id="modRow">
+          <label class="switch" data-i18n-title="talk.titleAttr">
+            <input type="checkbox" id="konusmaSw" checked>
+            <span class="tr"></span>
+            <span><b id="konusmaLbl" data-i18n="talk.title"></b>
+              <span class="hintline" id="konusmaHint" style="margin:0" data-i18n="talk.hintOn"></span></span>
+          </label>
+          <label class="fld vol"><span data-i18n="vol.label">ses seviyesi</span> <b id="volLbl">1.00</b>
+            <input type="range" id="volIn" min="0.05" max="2" step="0.05" value="1">
+          </label>
+        </div>
+        <button class="kesbtn" id="kesBtn" data-i18n="cut.stop">■ SÖZÜNÜ KES</button>
+      </div>
+      <div class="card">
+        <h2 data-i18n="vc.title">Ses kanalı</h2>
+        <div class="chanlist" id="chanList"></div>
+      </div>
+      <div class="card">
+        <h2><span data-i18n="arc.title"></span> <span style="color:var(--faint);font-weight:400;text-transform:none;letter-spacing:0"><span id="arcMeta"></span></span></h2>
+        <div class="inline-form kes">
+          <label class="fld"><span data-i18n="arc.rec"></span>
+            <select id="cutKayit"></select></label>
+          <label class="fld"><span data-i18n="arc.start"></span>
+            <input value="12:40" id="cutStart"></label>
+          <label class="fld"><span data-i18n="arc.len"></span>
+            <input value="2.5" id="cutLen"></label>
+          <button class="btn" style="align-self:end" id="cutBtn" data-i18n="arc.cut"></button>
+        </div>
+        <div class="hintline" id="cutMsg"></div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="url.title"></h2>
+        <div class="inline-form url">
+          <label class="fld"><span data-i18n="url.link"></span>
+            <input placeholder="https://youtube.com/…" id="urlIn"></label>
+          <label class="fld"><span data-i18n="url.start"></span>
+            <input placeholder="0:00" id="urlStart"></label>
+          <label class="fld"><span data-i18n="url.len"></span>
+            <input data-i18n-ph="url.all" id="urlLen"></label>
+          <button class="btn" style="align-self:end" id="urlBtn" data-i18n="url.get"></button>
+        </div>
+        <div class="hintline" id="urlMsg"></div>
+      </div>
+    </div>
+    <div class="kcol">
+      <div class="card">
+        <h2 data-i18n="pad.title"></h2>
+        <div class="padgrid" id="padGrid"></div>
+        <div class="inline-form up">
+          <label class="fld"><span data-i18n="pad.upload"></span>
+            <input type="file" id="upIn" accept="audio/*"></label>
+          <button class="btn" style="align-self:end" id="upBtn" data-i18n="pad.up"></button>
+        </div>
+        <div class="hintline" id="upMsg"></div>
+      </div>
+      <div class="card">
+        <h2><span data-i18n="st.title"></span> <span style="color:var(--faint);font-weight:400;text-transform:none;letter-spacing:0">— <span data-i18n="st.sub"></span></span></h2>
+        <div class="hintline" style="margin-top:0" data-i18n-html="st.hint"></div>
+        <div class="row" style="gap:8px;margin:8px 0;flex-wrap:wrap">
+          <button class="btn primary" id="sahneAc" data-i18n="st.open"></button>
+          <span class="pad1" id="sahneDurum" style="cursor:default"></span>
+          <button class="btn ghost" id="sahneDur" data-i18n="st.pause"></button>
+          <button class="btn ghost" id="sahneDevam" data-i18n="st.resume"></button>
+          <button class="btn ghost" id="sahneBitir" data-i18n="st.end"></button>
+          <label class="switch" style="margin-left:auto"><input type="checkbox" id="vidDongu">
+            <span class="tr"></span><span data-i18n="st.loop"></span></label>
+        </div>
+        <div class="chanlist" id="vidList"></div>
+        <div class="inline-form url" style="margin-top:10px">
+          <label class="fld"><span data-i18n="url.link"></span>
+            <input placeholder="https://youtube.com/…" id="vidUrlIn"></label>
+          <label class="fld"><span data-i18n="st.vidLen"></span>
+            <input id="vidUrlUzn" data-i18n-ph="url.all"></label>
+          <label class="fld"><span data-i18n="url.start"></span>
+            <input id="vidBas" value="0"></label>
+          <button class="btn" style="align-self:end" id="vidUrlBtn" data-i18n="url.get"></button>
+        </div>
+        <div class="inline-form up">
+          <label class="fld"><span data-i18n="st.vidUpload"></span>
+            <input type="file" id="vidUpIn" accept="video/*"></label>
+          <button class="btn" style="align-self:end" id="vidUpBtn" data-i18n="pad.up"></button>
+        </div>
+        <div class="hintline" id="vidMsg"></div>
+      </div>
+      <div class="card">
+        <h2><span data-i18n="sp.title"></span> <span style="color:var(--faint);font-weight:400;text-transform:none;letter-spacing:0">— <span data-i18n="sp.sub"></span></span></h2>
+        <div id="candList"></div>
+        <div class="row" style="margin-top:10px;justify-content:space-between">
+          <span class="row" style="gap:8px">
+            <button class="btn ghost" id="candLoad" data-i18n="sp.load"></button>
+            <span class="hintline" id="candCount" style="margin:0"></span>
+          </span>
+          <button class="btn primary" id="candCut" data-i18n="sp.cut"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CANLI ================= -->
+<section data-tab="canli">
+  <div class="canli">
+    <div class="card" style="padding:0">
+      <div class="feed" id="feed" aria-live="polite"></div>
+    </div>
+    <div>
+      <div class="counters">
+        <div class="counter"><b id="cTur">0</b><span data-i18n="cn.turns"></span></div>
+        <div class="counter"><b id="cSus">—</b><span data-i18n="kp.silence"></span></div>
+        <div class="counter"><b id="cLat">—</b><span data-i18n="cn.median"></span></div>
+        <div class="counter"><b id="cCost">$0</b><span data-i18n="cn.cost"></span></div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="kp.lastTurn"></h2>
+        <div class="latbar" id="latBar"></div>
+        <div class="latlegend" id="latLegend"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= EĞİTİM ================= -->
+<section data-tab="egitim">
+  <div class="egitim">
+    <div class="eg-progress"><span id="egPos">—</span><span><span data-i18n="eg.decisions"></span> <b id="egDone">0</b> <span data-i18n="eg.decisionsAfter"></span></span></div>
+    <div class="eg-ctx" id="egCtx"></div>
+    <div class="eg-ans"><span class="tag" data-i18n="eg.said"></span><span id="egAns"></span></div>
+    <div class="eg-acts">
+      <button class="btn iyi" id="btnIyi"><span data-i18n="eg.good"></span> <kbd>1</kbd></button>
+      <button class="btn kotu" id="btnKotu"><span data-i18n="eg.bad"></span> <kbd>2</kbd></button>
+      <button class="btn" id="btnSkip" style="flex:0 0 auto"><span data-i18n="eg.skip"></span> <kbd>S</kbd></button>
+    </div>
+    <div class="labels" id="labelRow"></div>
+    <div class="duz">
+      <div class="cap"><span><span data-i18n="eg.how"></span> <kbd>D</kbd></span><span style="font-weight:400;color:var(--mut)" data-i18n="eg.mostValuable"></span></div>
+      <textarea id="egFix" data-i18n-ph="eg.fixPh"></textarea>
+    </div>
+    <div class="eg-save">
+      <button class="btn primary" id="egSave"><span data-i18n="eg.save"></span> <kbd style="color:inherit;border-color:currentColor" data-i18n="eg.space"></kbd></button>
+    </div>
+    <div class="eg-done" id="egMsg"></div>
+  </div>
+</section>
+
+<!-- ================= ARŞİV ================= -->
+<section data-tab="arsiv">
+  <div class="arsiv">
+    <div class="card">
+      <input type="search" id="arsivQ" data-i18n-ph="ar.search">
+      <table>
+        <thead><tr><th data-i18n="ar.time"></th><th data-i18n="ar.who"></th><th data-i18n="ar.reply"></th><th class="num">ms</th><th class="num">$</th><th data-i18n="ar.vote"></th></tr></thead>
+        <tbody id="arsivBody"></tbody>
+      </table>
+    </div>
+    <div class="card det" id="arsivDet"></div>
+  </div>
+</section>
+
+<!-- ================= AYARLAR ================= -->
+<section data-tab="ayarlar">
+  <div class="ayarlar">
+    <div>
+      <div class="livecap"><span class="dot on"></span><span data-i18n="se.live"></span></div>
+      <div class="setgroups" id="setGroups"></div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="se.history"></h2>
+      <div class="histori" id="histori"></div>
+    </div>
+  </div>
+</section>
+
+<section data-tab="kayitlar">
+  <div class="arsiv">
+    <div class="card">
+      <h2><span data-i18n="ka.sessions"></span> <span style="color:var(--faint);font-weight:400;text-transform:none;letter-spacing:0">— <span data-i18n="ka.sessionsSub"></span></span></h2>
+      <div class="chanlist" id="kayList"></div>
+    </div>
+    <div class="card det">
+      <h2><span data-i18n="ka.stt"></span> <span style="color:var(--faint);font-weight:400;text-transform:none;letter-spacing:0">— <span data-i18n="ka.sttSub"></span></span></h2>
+      <div id="sttKutu" style="margin-bottom:14px"></div>
+      <label class="switch" style="margin-bottom:10px"><input type="checkbox" id="kayEfecan">
+        <span class="tr"></span><span data-i18n="ka.onlyPersona"></span></label>
+      <div id="kayDet"><div class="hintline" data-i18n="ka.pickSession"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= MALİYET ================= -->
+<section data-tab="maliyet">
+  <div class="maliyet">
+    <div class="card">
+      <h2 data-i18n="ma.daily"></h2>
+      <canvas id="costChart" width="1000" height="380"></canvas>
+    </div>
+    <div class="ratios">
+      <div class="ratio"><b>—</b><span data-i18n="ma.silenceShare"></span><div class="bar"><i style="width:0"></i></div></div>
+      <div class="ratio"><b>—</b><span data-i18n="ma.cacheHit"></span><div class="bar"><i style="width:0;background:var(--ok)"></i></div></div>
+      <div class="ratio"><b>—</b><span data-i18n="ma.perTurn"></span></div>
+      <div class="ratio"><b>293 / 854</b><span>havuz replik · ses segmenti</span></div>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+
+/* ---------------------------------------------------------------------
+   Dil. Panel ve bot ayni ayardan besleniyor (LANG). Persona adi da ayardan
+   geliyor: eskiden arayuzun her yerine tek bir kisinin adi gomuluydu, bu da
+   projeyi baskasinin kuramayacagi bir sey yapiyordu.
+   Statik isaretleme data-i18n ile, uretilen HTML S.<anahtar> ile cevriliyor.
+   --------------------------------------------------------------------- */
+const I18N = {
+  tr: {
+    "nav.kokpit":"Kokpit","nav.canli":"Canlı","nav.egitim":"Eğitim odası",
+    "nav.arsiv":"Arşiv","nav.ayarlar":"Ayarlar","nav.kayitlar":"Kayıtlar",
+    "nav.maliyet":"Maliyet",
+    "hd.speaking":"KONUŞUYOR","hd.inChannel":"Kanalda","hd.outside":"dışarıda",
+    "hd.notReady":"bot hazır değil",
+    "th.dark":"◐ koyu","th.light":"◑ açık","th.auto":"◒ oto","th.title":"Tema",
+    "hd.tabHint":"sekme:","hd.lastTurn":"son tur","hd.session":"oturum",
+    "st.toStage":"sahneye","st.delAsk":"{n} silinsin mi?",
+
+    "say.title":"Konuştur","say.ph":"{p} ağzından söylenecek söz…",
+    "say.self":"Kendi lafıymış gibi",
+    "say.selfTitle":"Açıkken bot söylediğini hatırlar; kapalıyken saf kukla.",
+    "say.selfOn":"Açık: söylediğini hatırlar, sonraki cevaplarında tutarlı davranır.",
+    "say.selfOff":"Kapalı: saf kukla — söylediğini hatırlamaz, sohbete işlenmez.",
+    "say.preview":"Önce ben duyayım","say.do":"Söylet","say.said":"söyledi",
+    "say.making":"ses üretiliyor…","say.failed":"olmadı",
+    "talk.title":"Konuşma açık","talk.off":"Konuşma KAPALI",
+    "talk.hintOn":"kendiliğinden cevap veriyor",
+    "talk.hintOff":"dinliyor ama konuşmuyor · Claude çağrısı yok, para gitmiyor",
+    "talk.titleAttr":"Kapalıyken bot dinler ama cevap üretmez — Claude çağrısı yapılmaz.",
+    "talk.opened":"konuşma açıldı","talk.closed":"konuşma kapatıldı",
+    "cut.stop":"■ SÖZÜNÜ KES",
+    "vc.title":"Ses kanalı","vc.empty":"boş","vc.left":"çıkıldı",
+    "vol.label":"ses seviyesi","u.sec":"sn",
+
+    "arc.title":"Gerçek {p} arşivi","arc.rec":"kayıt",
+    "arc.start":"başlangıç (dk:sn)","arc.len":"uzunluk (sn)",
+    "arc.cut":"Kes ve dinle","arc.clipName":"Klip adı:",
+    "url.title":"Bağlantıdan ses","url.link":"bağlantı","url.start":"başlangıç",
+    "url.len":"uzunluk","url.all":"tümü","url.get":"Getir",
+    "url.needLink":"bağlantı gir","url.downloading":"indiriliyor… (uzun sürebilir)",
+    "pad.title":"Ses tahtası","pad.upload":"dosya yükle","pad.up":"Yükle",
+    "pad.needFile":"dosya seç","pad.uploading":"yükleniyor…",
+    "pad.empty":"klip yok — yükle, kayıttan kes ya da bağlantıdan al",
+    "pad.play":"Kanalda çal","pad.listen":"Ben dinleyeyim","pad.del":"Sil",
+    "pad.startAt":"kaçıncı saniyeden başlasın (kalıcı)",
+    "pad.startSet":"başlangıç {n} sn","pad.fromStart":"baştan çalacak",
+    "pad.cantPlay":"çalınamadı",
+
+    "st.title":"Sahne","st.sub":"Go Live yüzeyi",
+    "st.hint":"Discord bot API'si video göndermiyor. Bunun yerine <b>/sahne</b> penceresini Go Live ile paylaş, ne oynayacağını buradan seç.",
+    "st.open":"Sahneyi aç","st.closed":"○ sahne kapalı","st.on":"● sahne açık",
+    "st.idle":"boşta","st.pressOpen":"“Sahneyi aç”a bas",
+    "st.pause":"⏸ dur","st.resume":"▶ devam","st.end":"■ bitir","st.loop":"döngü",
+    "st.opened":"sahne açıldı — F ile tam ekran yap, sonra Discord'da paylaş",
+    "st.vidUpload":"video yükle","st.vidLen":"uzunluk (sn)",
+    "st.vidEmpty":"video yok — yükle ya da bağlantıdan al","st.added":"eklendi",
+
+    "sp.title":"{p} soundpad","sp.sub":"kayıttan çıkan laf adayları",
+    "sp.load":"Adayları getir","sp.selected":"{n} seçili","sp.needSel":"önce aday seç",
+    "sp.cut":"Seçilenleri kes → tahtaya ekle","sp.scanning":"kayıt taranıyor…",
+    "sp.noSeg":"segments.json yok — önce transcribe.py çalıştır",
+
+    "cn.turns":"tur bu oturum","cn.median":"ortanca gecikme",
+    "cn.cost":"oturum maliyeti",
+    "eg.decisions":"bu oturumda","eg.decisionsAfter":"karar","eg.skip":"Atla",
+    "ar.time":"saat","ar.who":"kim","ar.reply":"cevap","ar.vote":"oy",
+    "ka.sessions":"Oturumlar","ka.sessionsSub":"bot sese girince otomatik",
+    "kp.silence":"susma oranı (hedef %66)","kp.lastTurn":"Son tur — gecikme kırılımı",
+
+    "eg.said":"{P} DEDİ Kİ","eg.good":"İyi","eg.bad":"Kötü",
+    "eg.scene":"sahne","eg.mode.yeni":"yeni durum","eg.mode.tekrar":"canlı tekrar",
+    "eg.how":"{p} bunu nasıl derdi?","eg.mostValuable":"en değerli girdi",
+    "eg.fixPh":"Doğrusunu buraya yaz… (Enter: kaydet + sıradaki, Esc: çık)",
+    "eg.save":"Kaydet + sıradaki","eg.space":"Boşluk",
+    "eg.making":"cevap üretiliyor…","eg.queueEmpty":"kuyruk boş — yeni durum üretiliyor…",
+    "eg.failed":"olmadı","eg.poolAdded":"düzeltme havuza eklendi → havuz {n}",
+    "eg.scored":"{n} örnek","eg.saved":"kaydedildi","eg.fix":" + düzeltme",
+    "eg.toPool":"havuza eklendi — bir sonraki cevapta görünecek",
+
+    "ar.search":"Ara: kişi, cevap metni…","ar.noRec":"kayıt yok",
+    "ar.noEx":"örnek kaydı yok","ar.measure":"Ölçüm",
+    "ar.chosen":"Seçilen örnekler","ar.prompt":"Claude'a giden metin",
+    "ar.noPrompt":"(kayıt yok)","ar.good":"👍 iyi","ar.bad":"👎 kötü",
+
+    "se.live":"Değişiklikler anında geçer — kaydet düğmesi yok.",
+    "se.history":"Değişiklik geçmişi","se.noChange":"değişiklik yok",
+    "se.reverted":"geri alındı",
+    "gr.zamanlama":"Zamanlama","gr.beyin":"Beyin","gr.ses":"Ses",
+    "gr.kayit":"Kayıt","gr.davranis":"Davranış","gr.kimlik":"Kimlik",
+
+    "ka.stt":"Konuşma tanıma","ka.sttSub":"düzelttiğin her hata ipucuna gider",
+    "ka.onlyPersona":"sadece gerçek {p}","ka.pickSession":"soldan bir oturum seç",
+    "ka.none":"henüz kayıt yok — bot sese girince başlar",
+    "ka.sentences":"cümle","ka.noRows":"satır yok",
+    "ka.howHeard":"▶ nasıl duydu","ka.misheard":"yanlış duydu",
+    "ka.whatSaid":"Gerçekte ne dedi?","ka.fixed":"✓ düzeltildi",
+    "ka.hintSaved":"kaydedildi — ipucu güncellendi ({n} krk)",
+    "ka.addPool":"{n} {p} repliği havuza eklensin mi?",
+    "ka.corrections":"düzeltme","ka.hintChars":"karakterlik ipucu üretildi",
+    "ka.missed":"En çok kaçırılan kelimeler — bunlar artık ipucuna giriyor:",
+    "ka.noFix":"Henüz düzeltme yok. Kayıtlarda yanlış yazılmış bir cümle gördüğünde <b>yanlış duydu</b>ya bas — girdiğin doğru metnin kelimeleri Whisper ipucuna eklenir, aynı hata tekrarlanmaz.",
+    "ka.hintNow":"şu an kullanılan ipucu",
+    "ka.collected":"★ {n} {p} repliği birikti — Kayıtlar sekmesinden havuza ekle",
+
+    "ma.daily":"Günlük harcama — son 14 gün",
+    "ma.silenceShare":"faturanın susmaya giden payı",
+    "ma.cacheHit":"önbellek isabeti (prompt cache)",
+    "ma.perTurn":"tur başına ortalama","ma.perTurn24":"tur başına ortalama (24 sa)",
+    "ma.noData":"henüz veri yok"
+  },
+  en: {
+    "nav.kokpit":"Cockpit","nav.canli":"Live","nav.egitim":"Training room",
+    "nav.arsiv":"Archive","nav.ayarlar":"Settings","nav.kayitlar":"Recordings",
+    "nav.maliyet":"Cost",
+    "hd.speaking":"SPEAKING","hd.inChannel":"In channel","hd.outside":"not connected",
+    "hd.notReady":"bot not ready",
+    "th.dark":"◐ dark","th.light":"◑ light","th.auto":"◒ auto","th.title":"Theme",
+    "hd.tabHint":"tabs:","hd.lastTurn":"last turn","hd.session":"session",
+    "st.toStage":"to stage","st.delAsk":"Delete {n}?",
+
+    "say.title":"Make it speak","say.ph":"words to say as {p}…",
+    "say.self":"As if it said it",
+    "say.selfTitle":"On: the bot remembers saying it. Off: pure puppet.",
+    "say.selfOn":"On: it remembers saying this and stays consistent afterwards.",
+    "say.selfOff":"Off: pure puppet — it does not remember, nothing enters the conversation.",
+    "say.preview":"Let me hear it first","say.do":"Speak","say.said":"said it",
+    "say.making":"generating audio…","say.failed":"failed",
+    "talk.title":"Talking on","talk.off":"Talking OFF",
+    "talk.hintOn":"replying on its own",
+    "talk.hintOff":"listening but silent · no Claude call, no spend",
+    "talk.titleAttr":"When off the bot listens but never replies — no Claude call is made.",
+    "talk.opened":"talking on","talk.closed":"talking off",
+    "cut.stop":"■ CUT IT OFF",
+    "vc.title":"Voice channel","vc.empty":"empty","vc.left":"left",
+    "vol.label":"volume","u.sec":"s",
+
+    "arc.title":"Real {p} archive","arc.rec":"recording",
+    "arc.start":"start (mm:ss)","arc.len":"length (s)",
+    "arc.cut":"Cut and listen","arc.clipName":"Clip name:",
+    "url.title":"Audio from a link","url.link":"link","url.start":"start",
+    "url.len":"length","url.all":"all","url.get":"Fetch",
+    "url.needLink":"enter a link","url.downloading":"downloading… (may take a while)",
+    "pad.title":"Soundboard","pad.upload":"upload file","pad.up":"Upload",
+    "pad.needFile":"pick a file","pad.uploading":"uploading…",
+    "pad.empty":"no clips — upload one, cut from a recording, or fetch from a link",
+    "pad.play":"Play in channel","pad.listen":"Let me hear it","pad.del":"Delete",
+    "pad.startAt":"start at this second (persistent)",
+    "pad.startSet":"start {n} s","pad.fromStart":"will play from the start",
+    "pad.cantPlay":"could not play",
+
+    "st.title":"Stage","st.sub":"Go Live surface",
+    "st.hint":"The Discord bot API cannot send video. Instead, share the <b>/stage</b> window with Go Live and pick what plays from here.",
+    "st.open":"Open the stage","st.closed":"○ stage closed","st.on":"● stage open",
+    "st.idle":"idle","st.pressOpen":"press “Open the stage”",
+    "st.pause":"⏸ pause","st.resume":"▶ resume","st.end":"■ end","st.loop":"loop",
+    "st.opened":"stage opened — press F for fullscreen, then share it on Discord",
+    "st.vidUpload":"upload video","st.vidLen":"length (s)",
+    "st.vidEmpty":"no video — upload one or fetch from a link","st.added":"added",
+
+    "sp.title":"{p} soundpad","sp.sub":"line candidates pulled from recordings",
+    "sp.load":"Fetch candidates","sp.selected":"{n} selected","sp.needSel":"select candidates first",
+    "sp.cut":"Cut selected → add to the board","sp.scanning":"scanning recordings…",
+    "sp.noSeg":"no segments.json — run transcribe.py first",
+
+    "cn.turns":"turns this session","cn.median":"median latency",
+    "cn.cost":"session cost",
+    "eg.decisions":"this session","eg.decisionsAfter":"decisions","eg.skip":"Skip",
+    "ar.time":"time","ar.who":"who","ar.reply":"reply","ar.vote":"vote",
+    "ka.sessions":"Sessions","ka.sessionsSub":"starts automatically when the bot joins voice",
+    "kp.silence":"silence rate (target 66%)","kp.lastTurn":"Last turn — latency breakdown",
+
+    "eg.said":"{P} SAID","eg.good":"Good","eg.bad":"Bad",
+    "eg.scene":"scene","eg.mode.yeni":"new situation","eg.mode.tekrar":"live replay",
+    "eg.how":"How would {p} say this?","eg.mostValuable":"the most valuable input",
+    "eg.fixPh":"Write the right version here… (Enter: save + next, Esc: exit)",
+    "eg.save":"Save + next","eg.space":"Space",
+    "eg.making":"generating a reply…","eg.queueEmpty":"queue empty — generating a new scene…",
+    "eg.failed":"failed","eg.poolAdded":"correction added to the pool → pool {n}",
+    "eg.scored":"{n} examples","eg.saved":"saved","eg.fix":" + correction",
+    "eg.toPool":"added to the pool — it will show up in the next reply",
+
+    "ar.search":"Search: person, reply text…","ar.noRec":"no records",
+    "ar.noEx":"no example record","ar.measure":"Measurements",
+    "ar.chosen":"Examples chosen","ar.prompt":"Text sent to Claude",
+    "ar.noPrompt":"(not recorded)","ar.good":"👍 good","ar.bad":"👎 bad",
+
+    "se.live":"Changes take effect immediately — there is no save button.",
+    "se.history":"Change history","se.noChange":"no changes",
+    "se.reverted":"reverted",
+    "gr.zamanlama":"Timing","gr.beyin":"Brain","gr.ses":"Voice",
+    "gr.kayit":"Recording","gr.davranis":"Behaviour","gr.kimlik":"Identity",
+
+    "ka.stt":"Speech recognition","ka.sttSub":"every mistake you fix feeds the prompt hint",
+    "ka.onlyPersona":"real {p} only","ka.pickSession":"pick a session on the left",
+    "ka.none":"no recordings yet — starts when the bot joins voice",
+    "ka.sentences":"sentences","ka.noRows":"no rows",
+    "ka.howHeard":"▶ how it heard it","ka.misheard":"misheard",
+    "ka.whatSaid":"What was actually said?","ka.fixed":"✓ fixed",
+    "ka.hintSaved":"saved — hint updated ({n} chars)",
+    "ka.addPool":"Add {n} {p} lines to the pool?",
+    "ka.corrections":"corrections","ka.hintChars":"characters of hint generated",
+    "ka.missed":"Most frequently missed words — these now go into the hint:",
+    "ka.noFix":"No corrections yet. When you see a sentence written wrong in the recordings, press <b>misheard</b> — the words of the correct text you enter are added to the Whisper hint, so the same mistake stops repeating.",
+    "ka.hintNow":"the hint in use right now",
+    "ka.collected":"★ {n} {p} lines collected — add them to the pool from the Recordings tab",
+
+    "ma.daily":"Daily spend — last 14 days",
+    "ma.silenceShare":"share of the bill spent on staying silent",
+    "ma.cacheHit":"cache hit rate (prompt cache)",
+    "ma.perTurn":"average per turn","ma.perTurn24":"average per turn (24 h)",
+    "ma.noData":"no data yet"
+  },
+};
+
+let dil = localStorage.getItem("efebot-dil") || "tr";
+let personaAd = "Persona";
+
+/* S.anahtar -> metin.  {p} persona adi, {P} buyuk hali, {n} sayi (ayrica
+   S.f("anahtar", {n: 3}) ile). Eksik anahtar sessizce kaybolmasin diye
+   anahtarin kendisi doner. */
+function _cev(k, p) {
+  let s = (I18N[dil] && I18N[dil][k]) || I18N.tr[k];
+  if (s === undefined) return String(k);
+  s = s.replace(/\{p\}/g, personaAd).replace(/\{P\}/g, personaAd.toUpperCase());
+  if (p) for (const [a, v] of Object.entries(p)) s = s.replace("{" + a + "}", v);
+  return s;
+}
+const S = new Proxy({ f: _cev }, {
+  get: (t, k) => (k === "f" ? _cev : _cev(k)),
+});
+
+function ceviriUygula(kok) {
+  const r = kok || document;
+  r.querySelectorAll("[data-i18n]").forEach((e) => { e.textContent = S[e.dataset.i18n]; });
+  r.querySelectorAll("[data-i18n-html]").forEach((e) => { e.innerHTML = S[e.dataset.i18nHtml]; });
+  r.querySelectorAll("[data-i18n-ph]").forEach((e) => { e.placeholder = S[e.dataset.i18nPh]; });
+  r.querySelectorAll("[data-i18n-title]").forEach((e) => { e.title = S[e.dataset.i18nTitle]; });
+  document.documentElement.lang = dil;
+  const b = $("#dilBtn"); if (b) b.textContent = dil === "tr" ? "EN" : "TR";
+  // Tema dugmesinin metni de sozlukten geliyor.
+  if (typeof applyTheme === "function") applyTheme();
+}
+
+async function dilDegistir(yeni) {
+  if (yeni !== "tr" && yeni !== "en") return;
+  dil = yeni;
+  localStorage.setItem("efebot-dil", yeni);
+  localStorage.setItem("efebot-dil-elle", "1");
+  ceviriUygula();
+  try {
+    await fetch("/api/ayarlar", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ anahtar: "LANG", deger: yeni }),
+    });
+  } catch (e) { /* panel yine de dili degistirmis olsun */ }
+  hepsiniCiz();
+}
+/* Efebot kontrol merkezi — tasarim + gercek API baglantisi.
+   Tasarimin gorsel davranislari (tema, sekme, blip, yayin isigi, ilerleme cubugu)
+   korundu; sahte veri dizileri gercek uc noktalarla degistirildi. */
+
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s==null?"":s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+const nf=(v,n=2)=>Number(v||0).toFixed(n);
+async function api(u,o){const r=await fetch(u,o);if(!r.ok){let t=await r.text();try{t=JSON.parse(t).detail||t}catch(e){}throw new Error(String(t).slice(0,160))}
+  return r.headers.get("content-type","").includes("json")?r.json():r.text()}
+async function komut(ad,metin){return api("/api/komut/"+ad,{method:"POST",
+  headers:{"Content-Type":"application/json"},body:JSON.stringify({metin:metin||""})})}
+async function ayarYaz(anahtar,deger){return api("/api/ayarlar",{method:"POST",
+  headers:{"Content-Type":"application/json"},body:JSON.stringify({anahtar,deger})})}
+
+/* ---------- bildirim ---------- */
+let tostZ; function tost(m,kotu){let e=$("#tost");
+  if(!e){e=document.createElement("div");e.id="tost";document.body.appendChild(e)}
+  e.textContent=m;e.className=kotu?"kotu show":"show";clearTimeout(tostZ);
+  tostZ=setTimeout(()=>e.className="",2200)}
+
+/* ---------- tema ---------- */
+const themeBtn=$("#themeBtn"),themeOrder=["dark","light","auto"],
+      themeLbl=()=>({dark:S["th.dark"],light:S["th.light"],auto:S["th.auto"]});
+let theme=localStorage.getItem("efebot-theme")||"dark";
+function applyTheme(){ if(theme==="auto")document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme",theme); themeBtn.textContent=themeLbl()[theme]; }
+themeBtn.onclick=()=>{theme=themeOrder[(themeOrder.indexOf(theme)+1)%3];
+  localStorage.setItem("efebot-theme",theme);applyTheme()}; applyTheme();
+
+/* ---------- sekmeler ---------- */
+function goTab(t){ $$("#tabs [role=tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===t));
+  $$("section[data-tab]").forEach(s=>s.classList.toggle("act",s.dataset.tab===t));
+  if(t==="maliyet")maliyetYukle(); if(t==="kokpit"){padYukle();kanalYukle();modYukle()}
+  if(t==="egitim")egSirada(); if(t==="arsiv")arsivYukle(); if(t==="ayarlar")ayarYukle();
+  if(t==="kokpit"){videoYukle();sahneDurumCiz()} if(t==="kayitlar"){kayitYukle();sttDurum()} }
+$("#tabs").addEventListener("click",e=>{const b=e.target.closest("[role=tab]");if(b)goTab(b.dataset.t)});
+
+/* ---------- ses efekti + yayin isigi ---------- */
+let actx;
+function blip(dur=0.4){try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();
+  o.frequency.value=180+Math.random()*140;o.type="square";g.gain.setValueAtTime(0.04,actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+dur);o.connect(g).connect(actx.destination);
+  o.start();o.stop(actx.currentTime+dur)}catch(e){}}
+const onair=$("#onair"); let speakTimer;
+function botSpeak(sec){onair.classList.add("show");$("#kesBtn").classList.add("hot");
+  clearTimeout(speakTimer);speakTimer=setTimeout(botQuiet,(sec||3)*1000)}
+function botQuiet(){onair.classList.remove("show");$("#kesBtn").classList.remove("hot");clearTimeout(speakTimer)}
+
+/* ---------- panel onizleme sesi (tek seferde bir tane) ---------- */
+let _ses=null,_sesDugme=null;
+function sesDurdur(){ if(_ses){_ses.pause();_ses=null}
+  if(_sesDugme){_sesDugme.textContent=_sesDugme.dataset.eski||"▶";_sesDugme=null} }
+function dinlet(url,dugme){
+  const ayni=dugme&&dugme===_sesDugme; sesDurdur(); if(ayni)return null;
+  const a=new Audio(url); _ses=a;
+  if(dugme){dugme.dataset.eski=dugme.dataset.eski||dugme.textContent;dugme.textContent="■";_sesDugme=dugme}
+  a.onended=a.onerror=()=>sesDurdur();
+  a.play().catch(()=>{tost(S["pad.cantPlay"],1);sesDurdur()}); return a; }
+
+/* ================= KOKPIT ================= */
+
+/* --- kanallar --- */
+async function kanalYukle(){
+  try{
+    const g=(await komut("kanallar","")).sonuc||[];
+    const html=g.map(s=>s.kanallar.map(k=>`
+      <div class="chan ${k.botta?"inn":""}" data-id="${k.id}">
+        <span class="dot ${k.botta?"on":""}"></span>
+        <span class="nm">${esc(k.ad)}</span>
+        <span class="who">${k.kisiler.length?esc(k.kisiler.join(", ")):S["vc.empty"]}</span>
+      </div>`).join("")).join("");
+    $("#chanList").innerHTML=html||`<div class="hintline">kanal yok</div>`;
+    $("#chanStat")&&($("#chanStat").textContent=g.flatMap(s=>s.kanallar).find(k=>k.botta)?.ad||S["hd.outside"]);
+  }catch(e){$("#chanList").innerHTML=`<div class="hintline">${S["hd.notReady"]}</div>`}
+}
+$("#chanList").addEventListener("click",async e=>{
+  const c=e.target.closest(".chan"); if(!c)return;
+  try{ if(c.classList.contains("inn")){await komut("kanal_cik","");tost(S["vc.left"])}
+       else{const r=await komut("kanal_gir",c.dataset.id);tost("girildi: "+r.sonuc)}
+       kanalYukle(); }catch(err){tost(err.message,1)}
+});
+
+/* --- ses tahtasi --- */
+let padlar=[];
+async function padYukle(){
+  const d=await api("/api/ses/liste"); padlar=d.klipler;
+  $("#padGrid").innerHTML=padlar.length?padlar.map((p,i)=>`
+   <div class="pad" data-i="${i}">
+     <span class="prog"></span>
+     <button class="main" data-play="${i}" title="${S["pad.play"]}">${esc(p.ad)}</button>
+     <span class="sub">
+       <input class="bas" type="number" min="0" step="0.5" value="${p.baslangic||0}" data-bas="${i}"
+              title="${S["pad.startAt"]}">
+       <span class="len">${nf(p.sn,1)}s</span>
+       <button class="lis" data-listen="${i}" title="${S["pad.listen"]}">▶</button>
+       <button class="lis dn" data-sil="${i}" title="${S["pad.del"]}">✕</button>
+     </span>
+   </div>`).join(""):`<div class="hintline">${S["pad.empty"]}</div>`;
+}
+$("#padGrid").addEventListener("change",async e=>{
+  const i=e.target.dataset.bas; if(i===undefined)return;
+  const p=padlar[+i];
+  const r=await api("/api/ses/baslangic",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({dosya:p.dosya,baslangic:+e.target.value||0})});
+  p.baslangic=r.baslangic; e.target.value=r.baslangic;
+  tost(r.baslangic?S.f("pad.startSet",{n:r.baslangic}):S["pad.fromStart"]);
+});
+$("#padGrid").addEventListener("click",async e=>{
+  if(e.target.classList.contains("bas"))return;
+  const pl=e.target.closest("[data-play]"),li=e.target.closest("[data-listen]"),sl=e.target.closest("[data-sil]");
+  if(sl){const p=padlar[+sl.dataset.sil]; if(!confirm(p.ad+" silinsin mi?"))return;
+    await fetch("/api/ses/"+encodeURIComponent(p.dosya),{method:"DELETE"});padYukle();return}
+  if(li){const p=padlar[+li.dataset.listen];
+    dinlet("/api/ses/dinle/"+encodeURIComponent(p.dosya)+(p.baslangic?"#t="+p.baslangic:""),li);return}
+  if(!pl)return;
+  const i=+pl.dataset.play,p=padlar[i],card=$(`.pad[data-i="${i}"]`),prog=$(".prog",card);
+  const dur=Math.max(0.4,(p.sn||1)-(p.baslangic||0));
+  card.classList.add("playing");prog.style.transition="none";prog.style.width="0";
+  requestAnimationFrame(()=>{prog.style.transition=`width ${dur}s linear`;prog.style.width="100%"});
+  setTimeout(()=>{card.classList.remove("playing");prog.style.transition="none";prog.style.width="0"},dur*1000);
+  try{ await komut("cal",p.dosya+(p.baslangic?("|"+p.baslangic):"")); botSpeak(dur); }
+  catch(err){tost(err.message,1);card.classList.remove("playing")}
+});
+
+/* --- soundpad adaylari --- */
+let adaylar=[];
+async function adayYukle(){
+  $("#candList").innerHTML=`<div class="hintline">${S["sp.scanning"]}</div>`;
+  adaylar=await api("/api/ses/soundpad?n=40");
+  $("#candList").innerHTML=adaylar.length?adaylar.map((c,i)=>`
+   <label class="cand" data-i="${i}">
+     <input type="checkbox" data-sel="${i}">
+     <span class="wave" aria-hidden="true">${Array.from({length:12},(_,k)=>
+       `<i style="height:${20+((c.metin.charCodeAt(k%c.metin.length)*7)%80)}%"></i>`).join("")}</span>
+     <span class="txt">${esc(c.metin)}</span>
+     <span class="len">${nf(c.sn,1)} ${S["u.sec"]}${c.tekrar>1?" ×"+c.tekrar:""}</span>
+     <button class="lis btn ghost" data-prev="${i}" style="padding:2px 10px;font-size:12px">▶</button>
+   </label>`).join(""):`<div class="hintline">${S["sp.noSeg"]}</div>`;
+  $("#candCount").textContent=S.f("sp.selected",{n:0});
+}
+$("#candList").addEventListener("click",e=>{
+  const p=e.target.closest("[data-prev]");
+  if(p){ e.preventDefault(); const c=adaylar[+p.dataset.prev];
+    dinlet(`/api/ses/kayit-onizle?kayit=${encodeURIComponent(c.dosya)}&baslangic=${c.baslangic}&sn=${c.sn}`,p);
+    return }
+  setTimeout(()=>$("#candCount").textContent=S.f("sp.selected",{n:$$("#candList input:checked").length}));
+});
+$("#candCut").onclick=async()=>{
+  const sel=$$("#candList input:checked").map(c=>+c.dataset.sel);
+  if(!sel.length){$("#candCount").textContent=S["sp.needSel"];return}
+  $("#candCount").textContent=sel.length+" klip kesiliyor…";
+  try{ const r=await api("/api/ses/soundpad-kes",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({secim:sel})});
+    $("#candCount").textContent=r.eklendi.length+" klip tahtaya eklendi";
+    padYukle(); adayYukle(); }catch(e){tost(e.message,1)}
+};
+$("#candLoad")&&($("#candLoad").onclick=adayYukle);
+
+/* --- konustur --- */
+$("#sayBtn").onclick=async()=>{
+  const m=$("#sayText").value.trim(); if(!m)return tost("metin yaz",1);
+  try{ await komut("konus",($("#asSelf").checked?"kendi:":"")+m);
+    botSpeak(1.5+m.length*0.06); $("#sayText").value=""; tost(S["say.said"]); }
+  catch(e){tost(e.message,1)}
+};
+$("#previewBtn").onclick=async()=>{
+  const m=$("#sayText").value.trim(); if(!m)return tost("metin yaz",1);
+  tost(S["say.making"]);
+  const r=await fetch("/api/ses/onizle",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({metin:m})});
+  if(!r.ok)return tost(S["say.failed"],1);
+  dinlet(URL.createObjectURL(await r.blob()),$("#previewBtn"));
+};
+$("#kesBtn").onclick=async()=>{ sesDurdur(); botQuiet();
+  try{const r=await komut("kes","");tost(r.sonuc)}catch(e){tost(e.message,1)} };
+$("#asSelf").onchange=()=>$("#selfHint").textContent=$("#asSelf").checked
+  ?S["say.selfOn"]:S["say.selfOff"];
+
+/* --- konusma anahtari + ses seviyesi --- */
+function modCiz(acik,vol){
+  const sw=$("#konusmaSw"); if(sw){sw.checked=acik;
+    $("#konusmaLbl").textContent=acik?S["talk.title"]:S["talk.off"];
+    $("#modRow").classList.toggle("kapali",!acik);
+    $("#konusmaHint").textContent=acik?S["talk.hintOn"]:S["talk.hintOff"];}
+  if(vol!==undefined&&$("#volIn")){$("#volIn").value=vol;$("#volLbl").textContent=nf(vol)}
+}
+async function modYukle(){
+  const d=await api("/api/ayarlar"); const g=k=>d.ayarlar.find(a=>a.anahtar===k);
+  modCiz(g("KONUSMA_ACIK")?.deger??true, g("SES_SEVIYESI")?.deger??1);
+}
+$("#konusmaSw")&&($("#konusmaSw").onchange=async()=>{
+  const v=$("#konusmaSw").checked; try{await ayarYaz("KONUSMA_ACIK",v);modCiz(v);
+    tost(v?S["talk.opened"]:S["talk.closed"])}catch(e){tost(e.message,1)} });
+$("#volIn")&&($("#volIn").oninput=()=>$("#volLbl").textContent=nf($("#volIn").value));
+$("#volIn")&&($("#volIn").onchange=()=>ayarYaz("SES_SEVIYESI",+$("#volIn").value)
+  .then(()=>tost("ses "+nf($("#volIn").value))).catch(e=>tost(e.message,1)));
+
+/* --- kayittan kesme --- */
+function sn(v){const t=String(v||"0").trim();
+  if(t.includes(":")){const[a,b]=t.split(":");return (+a||0)*60+(+b||0)} return +t||0}
+$("#cutBtn").onclick=async()=>{
+  const kayit=$("#cutKayit")?$("#cutKayit").value:"";
+  const bas=sn($("#cutStart").value), uzn=+$("#cutLen").value||2.5;
+  $("#cutMsg").textContent="kesiliyor…";
+  try{ dinlet(`/api/ses/kayit-onizle?kayit=${encodeURIComponent(kayit)}&baslangic=${bas}&sn=${uzn}`);
+       const ad=prompt(S["arc.clipName"], personaAd.toLowerCase()+" "+$("#cutStart").value);
+       if(!ad){$("#cutMsg").textContent="dinlendi, kaydedilmedi";return}
+       await api("/api/ses/klip",{method:"POST",headers:{"Content-Type":"application/json"},
+         body:JSON.stringify({kayit,baslangic:bas,uzunluk:uzn,ad})});
+       $("#cutMsg").textContent="tahtaya eklendi: "+ad; padYukle();
+  }catch(e){$("#cutMsg").textContent=S["say.failed"]+": "+e.message}
+};
+$("#urlBtn").onclick=async()=>{
+  const u=$("#urlIn").value.trim(); if(!u){$("#urlMsg").textContent=S["url.needLink"];return}
+  $("#urlMsg").textContent=S["url.downloading"];
+  try{ const r=await api("/api/ses/url",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({url:u,ad:"",baslangic:sn($("#urlStart").value),
+        uzunluk:$("#urlLen").value.trim()?sn($("#urlLen").value):0})});
+    $("#urlMsg").textContent="eklendi: "+r.ad; $("#urlIn").value=""; padYukle();
+  }catch(e){$("#urlMsg").textContent=S["say.failed"]+": "+e.message}
+};
+$("#upBtn")&&($("#upBtn").onclick=async()=>{
+  const f=$("#upIn").files[0]; if(!f){$("#upMsg").textContent=S["pad.needFile"];return}
+  $("#upMsg").textContent=S["pad.uploading"];
+  const fd=new FormData(); fd.append("dosya",f); fd.append("ad",f.name.replace(/\.[^.]+$/,""));
+  const r=await fetch("/api/ses/yukle",{method:"POST",body:fd});
+  if(!r.ok){$("#upMsg").textContent=S["say.failed"];return}
+  $("#upMsg").textContent="eklendi"; $("#upIn").value=""; padYukle();
+});
+
+/* ================= CANLI ================= */
+const feedEl=$("#feed");
+function turnHTML(who,say,m){ const bot=(who||"").toUpperCase()===personaAd.toUpperCase();
+  const meta=m?`<span class="meta">${m}</span>`:"";
+  return `<div class="turn ${bot?"bot":""} ${say==="[sustu]"?"sus":""}">
+    <span class="who">${esc(who)}</span><span class="say">${esc(say)}</span>${meta}</div>`; }
+function addFeed(who,say,m){ if(!feedEl)return;
+  feedEl.insertAdjacentHTML("afterbegin",turnHTML(who,say,m));
+  feedEl.firstElementChild.classList.add("new");
+  while(feedEl.children.length>80)feedEl.lastElementChild.remove(); }
+
+function latCiz(s){
+  const parts=[["beyin",s.beyin_ms,"var(--air)"],["sabit bekleme",1580,"var(--faint)"],
+               ["tts",s.tts_ms,"var(--money)"],["stt",s.stt_ms,"var(--ok)"]].filter(p=>p[1]>0);
+  const tot=parts.reduce((a,p)=>a+p[1],0)||1;
+  $("#latBar")&&($("#latBar").innerHTML=parts.map(p=>
+    `<i style="width:${(p[1]/tot*100).toFixed(1)}%;background:${p[2]}" title="${p[0]} ${p[1]}ms"></i>`).join(""));
+  $("#latLegend")&&($("#latLegend").innerHTML=parts.map(p=>
+    `<span><i style="background:${p[2]}"></i>${p[0]} ${p[1]}ms</span>`).join("")+
+    `<span style="margin-left:auto"><b>${nf(tot/1000)} sn</b></span>`);
+}
+function saymaCiz(s){
+  $("#cTur")&&($("#cTur").textContent=s.tur);
+  $("#cSus")&&($("#cSus").textContent="%"+s.susma_orani);
+  $("#cLat")&&($("#cLat").textContent=nf(s.toplam_ms/1000)+" sn");
+  $("#cCost")&&($("#cCost").textContent="$"+nf(s.harcama_toplam,3));
+  // Ust cubuk eskiden sabit metindi - hic guncellenmiyordu.
+  $("#latStat")&&($("#latStat").textContent=
+    S["hd.lastTurn"]+" "+nf(s.toplam_ms/1000)+" "+S["u.sec"]);
+  $("#costStat")&&($("#costStat").textContent=
+    S["hd.session"]+" $"+nf(s.harcama_toplam,3));
+  latCiz(s);
+}
+async function durumYukle(){ try{const d=await api("/api/durum");
+  saymaCiz(d.istatistik); $("#chanStat")&&($("#chanStat").textContent=d.durum.kanal||S["hd.outside"]);
+  // Persona adi ve dil sunucudan geliyor.
+  // Persona adi ve dil sunucu ayarindan geliyor; panelin yerel secimi
+  // yalnizca sunucu henuz cevap vermediyse gecerli.
+  let yenile=false;
+  if(d.durum.persona&&d.durum.persona!==personaAd){personaAd=d.durum.persona;yenile=true}
+  if(d.durum.dil&&d.durum.dil!==dil&&!localStorage.getItem("efebot-dil-elle")){
+    dil=d.durum.dil; yenile=true}
+  if(yenile)ceviriUygula();
+}catch(e){} }
+
+const es=new EventSource("/akis");
+es.onmessage=m=>{ let e; try{e=JSON.parse(m.data)}catch(x){return}
+  if(e.tur==="duyuldu")addFeed(e.konusan,e.metin,"");
+  else if(e.tur==="tur"){
+    addFeed("EFECAN",e.cevap||"[sustu]",
+      `${nf(e.toplam_ms/1000)} sn · beyin ${e.beyin_ms} · $${nf(e.usd,5)}`);
+    if(e.cevap)botSpeak(1.5+e.cevap.length*0.06);
+    durumYukle();
+  } else if(e.tur==="bilgi")addFeed("·",e.mesaj,"");
+  else if(e.tur==="havuz_oneri"){
+    addFeed("★",e.mesaj,"");
+    tost(S.f("ka.collected",{n:e.n}));
+  }
+};
+es.onerror=()=>{const b=$("#chanStat"); if(b)b.textContent="panel kopuk"};
+
+/* ================= EGITIM ================= */
+let eg={sahne:null,aday:null,etiketler:[],sec:new Set(),oy:null,done:0};
+function egCiz(){
+  const s=eg.sahne,a=eg.aday;
+  $("#egCtx").innerHTML=s.baglam.split("\n").map(l=>{const i=l.indexOf(":");
+    return i>0?`<div><b>${esc(l.slice(0,i))}</b> ${esc(l.slice(i+1))}</div>`:`<div>${esc(l)}</div>`}).join("");
+  $("#egAns").textContent=a.metin||"[sustu]";
+  $("#labelRow").innerHTML=eg.etiketler.map((t,i)=>
+    `<button class="btn ghost" data-lab="${i}">${esc(t)}</button>`).join("");
+  $("#egPos").textContent=S["eg.scene"]+" #"+s.id+(s.secim?" · "+(S["eg.mode."+s.secim]||s.secim):"");
+  $("#egDone").textContent=eg.done;
+  $("#egFix").value=""; $("#egMsg").textContent="";
+  egOy(null);
+}
+function egOy(v){ eg.oy=v;
+  $("#btnIyi").classList.toggle("on",v==="iyi");
+  $("#btnKotu").classList.toggle("on",v==="kotu");
+  $("#labelRow").classList.toggle("show",v==="kotu"); }
+async function egSirada(){
+  $("#egCtx").innerHTML=`<div class="hintline">${S["eg.making"]}</div>`;
+  try{ const d=await api("/api/egitim/sirada");
+    if(d.bitti){ $("#egCtx").innerHTML=
+      `<div class="hintline">${S["eg.queueEmpty"]}</div>`;
+      await api("/api/egitim/sahne-uret",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({metin:"yeni"})}); return egSirada(); }
+    eg.sahne=d.sahne; eg.aday=d.aday; eg.etiketler=d.etiketler||[]; eg.sec=new Set(); egCiz();
+  }catch(e){$("#egCtx").innerHTML=`<div class="hintline">${S["eg.failed"]}: ${esc(e.message)}</div>`}
+}
+$("#labelRow").addEventListener("click",e=>{const b=e.target.closest("[data-lab]");if(!b)return;
+  const i=+b.dataset.lab; if(eg.sec.has(i)){eg.sec.delete(i);b.classList.remove("on")}
+  else{eg.sec.add(i);b.classList.add("on")}});
+$("#btnIyi").onclick=()=>{egOy("iyi");egKaydet()};
+$("#btnKotu").onclick=()=>egOy("kotu");
+$("#btnSkip").onclick=async()=>{ if(!eg.sahne)return;
+  await api("/api/egitim/atla",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({sahne_id:eg.sahne.id})}); egSirada(); };
+$("#egSave").onclick=()=>egKaydet();
+async function egKaydet(){
+  if(!eg.sahne)return;
+  const duz=$("#egFix").value.trim();
+  const oy=eg.oy==="iyi"?1:(eg.oy==="kotu"||eg.sec.size||duz)?-1:1;
+  const r=await api("/api/egitim/geribildirim",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({sahne_id:eg.sahne.id,aday_id:eg.aday.id,oy,
+      etiketler:[...eg.sec].map(i=>eg.etiketler[i]),duzeltme:duz})});
+  eg.done++;
+  const etki=[];
+  if(r.havuza_eklendi)etki.push(S.f("eg.poolAdded",{n:r.havuz}));
+  if(r.ornek_puanlandi)etki.push(S.f("eg.scored",{n:r.ornek_puanlandi})+" "+(oy>0?"+1":"−1"));
+  $("#egMsg").textContent=(oy>0?S["eg.good"]:S["eg.bad"])+(duz?S["eg.fix"]:"")+" "+S["eg.saved"]
+    +(etki.length?" · "+etki.join(" · "):"");
+  if(r.havuza_eklendi)tost(S["eg.toPool"]);
+  egSirada();
+}
+addEventListener("keydown",e=>{
+  if(!$('section[data-tab="egitim"]').classList.contains("act"))return;
+  const yaz=["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName);
+  if(yaz){ if(e.key==="Escape")e.target.blur();
+           else if(e.key==="Enter"&&e.target.id==="egFix"){e.preventDefault();egKaydet()} return; }
+  const k=e.key.toLowerCase();
+  if(k==="1"){e.preventDefault();$("#btnIyi").click()}
+  else if(k==="2"){e.preventDefault();$("#btnKotu").click()}
+  else if(k==="d"){e.preventDefault();$("#egFix").focus()}
+  else if(k==="s"){e.preventDefault();$("#btnSkip").click()}
+  else if(k===" "){e.preventDefault();egKaydet()}
+});
+
+/* ================= ARSIV ================= */
+async function arsivYukle(){
+  const q=$("#arsivQ").value.trim();
+  const d=await api("/api/turlar?limit=100"+(q?"&q="+encodeURIComponent(q):""));
+  $("#arsivBody").innerHTML=d.length?d.map(t=>`<tr data-id="${t.id}">
+    <td class="mono">${new Date(t.zaman*1000).toLocaleTimeString("tr")}</td>
+    <td>${esc(t.konusan||"")}</td>
+    <td>${t.cevap?esc(t.cevap.slice(0,46)):"<i>sustu</i>"}</td>
+    <td class="num">${t.toplam_ms}</td><td class="num">${nf(t.usd,4)}</td>
+    <td>${t.oy>0?"👍":t.oy<0?"👎":""}</td></tr>`).join("")
+    :`<tr><td colspan="6" class="hintline">${S["ar.noRec"]}</td></tr>`;
+}
+$("#arsivQ").oninput=()=>{clearTimeout(window._aq);window._aq=setTimeout(arsivYukle,280)};
+$("#arsivBody").addEventListener("click",async e=>{
+  const tr=e.target.closest("tr[data-id]"); if(!tr)return;
+  $$("#arsivBody tr").forEach(x=>x.classList.remove("sel")); tr.classList.add("sel");
+  const t=await api("/api/tur/"+tr.dataset.id);
+  const orn=(t.ornekler||[]).map(o=>`<div class="ex"><span class="sc">${o._skor??"?"} · ${esc(o._sebep||"")}</span>
+    <b>${esc(o.reply||"")}</b></div>`).join("")||`<div class="hintline">${S["ar.noEx"]}</div>`;
+  $("#arsivDet").innerHTML=`
+    <div class="votebtns"><button class="btn iyi" data-oy="1">${S["ar.good"]}</button>
+      <button class="btn kotu" data-oy="-1">${S["ar.bad"]}</button></div>
+    <h2>Duyulan</h2><div>${esc(t.metin||"")}</div>
+    <h2>Cevap</h2><div class="ans">${t.cevap?esc(t.cevap):"[sustu]"}</div>
+    <h2>${S["ar.measure"]}</h2><div class="metrics mono">stt ${t.stt_ms} · beyin ${t.beyin_ms} · tts ${t.tts_ms}
+      · toplam ${t.toplam_ms} ms<br>token ${t.giris_tok}+${t.cache_tok}c/${t.cikis_tok} · $${nf(t.usd,5)}
+      <br>${esc(t.model||"")} · ayar ${esc(t.ayar_imza||"")}</div>
+    <h2>${S["ar.chosen"]} (${(t.ornekler||[]).length})</h2><div class="exlist">${orn}</div>
+    <h2>${S["ar.prompt"]}</h2><pre class="prompt">${esc(t.prompt||S["ar.noPrompt"])}</pre>`;
+  $$("#arsivDet [data-oy]").forEach(b=>b.onclick=async()=>{
+    await api("/api/tur/"+t.id+"/oy",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({oy:+b.dataset.oy,sebep:""})}); tost("oy kaydedildi"); arsivYukle(); });
+});
+
+/* ================= AYARLAR ================= */
+// Grup basliklari sozlukten; yeni bir grup eklenirse anahtar adiyla gorunur.
+const GRUP=()=>({zamanlama:S["gr.zamanlama"],beyin:S["gr.beyin"],ses:S["gr.ses"],
+                 kayit:S["gr.kayit"],davranis:S["gr.davranis"],kimlik:S["gr.kimlik"]});
+async function ayarYukle(){
+  const d=await api("/api/ayarlar");
+  const g={}; d.ayarlar.forEach(a=>(g[a.grup]=g[a.grup]||[]).push(a));
+  const gr=GRUP();
+  $("#setGroups").innerHTML=Object.keys(gr).filter(k=>g[k]).map(k=>
+    `<div class="card"><h2>${gr[k]}</h2>`+g[k].map(a=>{
+      let c="";
+      if(a.tip==="bool")c=`<label class="switch"><input type="checkbox" data-k="${a.anahtar}"
+        ${a.deger?"checked":""}><span class="tr"></span></label>`;
+      else if(a.tip==="secim")c=`<select data-k="${a.anahtar}">`+a.secenekler.map(o=>
+        `<option${o===a.deger?" selected":""}>${esc(o)}</option>`).join("")+`</select>`;
+      else if(a.tip==="metin")c=`<input type="text" data-k="${a.anahtar}" value="${esc(a.deger)}">`;
+      else c=`<input type="range" data-k="${a.anahtar}" min="${a.alt}" max="${a.ust}" step="${a.adim}"
+        value="${a.deger}"><b class="val" data-v="${a.anahtar}">${a.deger}</b>`;
+      return `<div class="setting ${a.degisti?"changed":""}">
+        <div class="l"><span class="t">${esc(a.etiket)}</span>
+          ${a.aciklama?`<span class="ds">${esc(a.aciklama)}</span>`:""}</div>
+        <div class="ctl">${c}${a.degisti?`<button class="btn ghost undo" data-r="${a.anahtar}">↺</button>`:""}</div>
+      </div>`}).join("")+`</div>`).join("");
+  $("#histori").innerHTML=d.gecmis.length?d.gecmis.map(h=>
+    `<div class="chg"><span class="mono">${new Date(h.zaman*1000).toLocaleTimeString("tr")}</span>
+     <span class="nm">${esc(h.anahtar)}</span><span class="mono">${esc(h.eski)} → <b>${esc(h.yeni)}</b></span></div>`
+    ).join(""):`<div class="hintline">${S["se.noChange"]}</div>`;
+  ayarBagla();
+}
+function ayarBagla(){
+  $$("#setGroups [data-k]").forEach(el=>{
+    const k=el.dataset.k;
+    if(el.type==="range"){ el.oninput=()=>{const v=$(`#setGroups [data-v="${k}"]`); if(v)v.textContent=el.value};
+      el.onchange=()=>kaydetAyar(k,+el.value); }
+    else if(el.type==="checkbox")el.onchange=()=>kaydetAyar(k,el.checked);
+    else el.onchange=()=>kaydetAyar(k,el.value);
+  });
+  $$("#setGroups [data-r]").forEach(b=>b.onclick=async()=>{
+    await api("/api/ayarlar/sifirla",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({anahtar:b.dataset.r,deger:null})}); tost(S["se.reverted"]); ayarYukle(); });
+}
+async function kaydetAyar(k,v){
+  try{ const r=await ayarYaz(k,v); tost(k+" = "+r.deger);
+    if(k==="KONUSMA_ACIK"||k==="SES_SEVIYESI")modYukle();
+    clearTimeout(window._ay); window._ay=setTimeout(ayarYukle,700);
+  }catch(e){tost(e.message,1); ayarYukle()}
+}
+
+/* ================= MALIYET ================= */
+let maliyetVeri=null;
+async function maliyetYukle(){ maliyetVeri=await api("/api/maliyet"); ciz(); oranCiz(); }
+function oranCiz(){
+  const o=maliyetVeri.ozet24||{};
+  const sus=o.usd?Math.round(o.susma_usd/o.usd*100):0;
+  const cache=(o.cache_tok+o.giris_tok)?Math.round(o.cache_tok/(o.cache_tok+o.giris_tok)*100):0;
+  const tur=o.tur||0, ort=tur?o.usd/tur:0;
+  const r=$$(".ratio");
+  if(r[0])r[0].innerHTML=`<b>%${sus}</b><span>${S["ma.silenceShare"]}</span>
+    <div class="bar"><i style="width:${sus}%"></i></div>`;
+  if(r[1])r[1].innerHTML=`<b>%${cache}</b><span>${S["ma.cacheHit"]}</span>
+    <div class="bar"><i style="width:${cache}%;background:var(--ok)"></i></div>`;
+  if(r[2])r[2].innerHTML=`<b>$${nf(ort,4)}</b><span>${S["ma.perTurn24"]}</span>`;
+  if(r[3])r[3].innerHTML=`<b>${tur}</b><span>son 24 saatte tur</span>`;
+}
+function ciz(){
+  const c=$("#costChart"); if(!c||!maliyetVeri)return;
+  const g=maliyetVeri.gunluk||[], dpr=devicePixelRatio||1;
+  const W=c.clientWidth||1000, H=260; c.width=W*dpr; c.height=H*dpr;
+  const x=c.getContext("2d"); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,W,H);
+  const st=getComputedStyle(document.body), col=n=>st.getPropertyValue(n).trim();
+  if(!g.length){x.fillStyle=col("--mut");x.font="14px system-ui";x.textAlign="center";
+    x.fillText(S["ma.noData"],W/2,H/2);return}
+  const en=Math.max(...g.map(d=>d.usd||0))||0.001, P=44, GW=W-P-16, BH=H-44;
+  x.strokeStyle=col("--line"); x.lineWidth=1; x.font="11px "+col("--mono");
+  for(let i=0;i<=3;i++){const y=14+BH*i/3; x.beginPath();x.moveTo(P,y);x.lineTo(W-16,y);x.stroke();
+    x.fillStyle=col("--mut");x.textAlign="right";x.fillText("$"+(en*(1-i/3)).toFixed(2),P-6,y+4)}
+  const bw=Math.min(52,GW/g.length-8);
+  g.forEach((d,i)=>{ const h=BH*((d.usd||0)/en), bx=P+10+i*(GW/g.length), by=14+BH-h;
+    x.fillStyle=col("--air"); x.fillRect(bx,by,bw,h);
+    x.fillStyle=col("--mut"); x.textAlign="center";
+    x.fillText(String(d.gun).slice(5),bx+bw/2,H-12); });
+}
+addEventListener("resize",()=>{if($('section[data-tab="maliyet"]').classList.contains("act"))ciz()});
+
+/* ---------- baslangic ---------- */
+durumYukle(); padYukle(); kanalYukle(); modYukle(); adayYukle(); videoYukle(); sahneDurumCiz();
+setInterval(durumYukle,5000);
+
+/* ================= SAHNE (Go Live yuzeyi) ================= */
+/* Discord bot API'si video gondermiyor. Bunun yerine /sahne sayfasini sen
+   Go Live ile paylasiyorsun, panelden ne oynayacagini seciyorsun. */
+let videolar=[];
+async function videoYukle(){
+  videolar=await api("/api/video/liste");
+  const el=$("#vidList"); if(!el)return;
+  el.innerHTML=videolar.length?videolar.map((v,i)=>`
+    <div class="chan" data-i="${i}">
+      <span class="nm">${esc(v.ad)}</span>
+      <span class="who">${v.sn?Math.round(v.sn)+" sn":""} · ${(v.boyut/1e6).toFixed(0)} MB</span>
+      <button class="btn ghost" data-oyn="${i}" style="padding:2px 10px;font-size:12px">${S["st.toStage"]}</button>
+      <button class="btn ghost" data-vsil="${i}" style="padding:2px 8px;font-size:12px">✕</button>
+    </div>`).join(""):`<div class="hintline">${S["st.vidEmpty"]}</div>`;
+  el.querySelectorAll("[data-oyn]").forEach(b=>b.onclick=async()=>{
+    const v=videolar[+b.dataset.oyn];
+    await api("/api/sahne",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({dosya:v.dosya,komut:"oynat",baslangic:+($("#vidBas")?.value||0),
+        dongu:!!$("#vidDongu")?.checked})});
+    tost("sahnede: "+v.ad);
+  });
+  el.querySelectorAll("[data-vsil]").forEach(b=>b.onclick=async()=>{
+    const v=videolar[+b.dataset.vsil]; if(!confirm(S.f("st.delAsk",{n:v.ad})))return;
+    await fetch("/api/video/"+encodeURIComponent(v.dosya),{method:"DELETE"}); videoYukle();
+  });
+}
+async function sahneDurumCiz(){
+  const el=$("#sahneDurum"); if(!el)return;
+  try{ const d=await api("/api/sahne");
+    el.className="pad1"; el.style.cursor="default";
+    el.innerHTML=d.acik
+      ? `<b style="color:var(--ok)">${S["st.on"]}</b><span class="tk">${
+          d.dosya?esc(d.dosya.slice(0,26)):S["st.idle"]}</span>`
+      : `<b style="color:var(--faint)">${S["st.closed"]}</b><span class="tk"> ${S["st.pressOpen"]}</span>`;
+  }catch(e){}
+}
+setInterval(()=>{ if($('section[data-tab="kokpit"]')?.classList.contains("act"))sahneDurumCiz() },6000);
+
+async function sahneKomut(k){ await api("/api/sahne",{method:"POST",
+  headers:{"Content-Type":"application/json"},body:JSON.stringify({komut:k})}); tost("sahne: "+k) }
+$("#sahneDur")&&($("#sahneDur").onclick=()=>sahneKomut("dur"));
+$("#sahneDevam")&&($("#sahneDevam").onclick=()=>sahneKomut("devam"));
+$("#sahneBitir")&&($("#sahneBitir").onclick=()=>sahneKomut("bitir"));
+$("#sahneAc")&&($("#sahneAc").onclick=()=>{
+  const w=window.open("/sahne","efebot-sahne","width=1280,height=720");
+  tost(S["st.opened"]);
+  setTimeout(sahneDurumCiz,1500);
+});
+$("#vidUpBtn")&&($("#vidUpBtn").onclick=async()=>{
+  const f=$("#vidUpIn").files[0]; if(!f)return tost(S["pad.needFile"],1);
+  $("#vidMsg").textContent=S["pad.uploading"]+" ("+(f.size/1e6).toFixed(0)+" MB)";
+  const fd=new FormData(); fd.append("dosya",f); fd.append("ad",f.name.replace(/\.[^.]+$/,""));
+  const r=await fetch("/api/video/yukle",{method:"POST",body:fd});
+  $("#vidMsg").textContent=r.ok?S["st.added"]:S["say.failed"]; $("#vidUpIn").value=""; videoYukle();
+});
+$("#vidUrlBtn")&&($("#vidUrlBtn").onclick=async()=>{
+  const u=$("#vidUrlIn").value.trim(); if(!u)return;
+  $("#vidMsg").textContent=S["url.downloading"];
+  try{ const r=await api("/api/video/url",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({url:u,uzunluk:+($("#vidUrlUzn").value||0),kalite:720})});
+    $("#vidMsg").textContent="eklendi: "+r.ad; $("#vidUrlIn").value=""; videoYukle();
+  }catch(e){$("#vidMsg").textContent=S["say.failed"]+": "+e.message}
+});
+
+/* ================= KAYITLAR ================= */
+let oturumlar=[],seciliOturum=null;
+async function kayitYukle(){
+  oturumlar=await api("/api/kayit/oturumlar");
+  $("#kayList").innerHTML=oturumlar.length?oturumlar.map((o,i)=>`
+    <div class="chan" data-o="${i}">
+      <span class="nm">${esc(o.ad)}</span>
+      <span class="who">${o.cumle} ${S["ka.sentences"]} · <b style="color:var(--ok)">${o.efecan} ${personaAd}</b>
+        · ${(o.boyut/1e6).toFixed(1)} MB</span>
+    </div>`).join(""):`<div class="hintline">${S["ka.none"]}</div>`;
+  $$("#kayList .chan").forEach(e=>e.onclick=()=>kayitAc(oturumlar[+e.dataset.o]));
+}
+async function kayitAc(o){
+  seciliOturum=o;
+  $$("#kayList .chan").forEach(x=>x.classList.remove("inn"));
+  const sadece=$("#kayEfecan").checked;
+  const s=await api(`/api/kayit/${encodeURIComponent(o.ad)}?efecan=${sadece?1:0}`);
+  $("#kayDet").innerHTML=`
+    <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
+      <b>${esc(o.ad)}</b>
+      <span class="hintline" style="margin:0">${o.cumle} ${S["ka.sentences"]} · ${o.efecan} ${personaAd}</span>
+      <button class="btn primary" id="kayHavuz" style="margin-left:auto">Havuza ekle (${o.efecan})</button>
+    </div>
+    <div class="exlist">${s.length?s.map(x=>`
+      <div class="ex ${x.efecan?"":""}" style="${x.efecan?"border-left:2px solid var(--ok);padding-left:8px":""}">
+        <span class="sc">${new Date(x.t*1000).toLocaleTimeString("tr")} · ${esc(x.kim)}${x.efecan?" ★":""}</span>
+        <b>${esc(x.metin)}</b>
+        <span class="row" style="gap:6px;margin-top:3px">
+          ${x.ses?`<button class="btn ghost" data-ses="${esc(x.ses)}"
+            style="padding:1px 9px;font-size:11px">${S["ka.howHeard"]}</button>`:""}
+          <button class="btn ghost" data-yanlis="${x.n}" data-m="${esc(x.metin)}"
+            data-s="${esc(x.ses||"")}" style="padding:1px 9px;font-size:11px">${S["ka.misheard"]}</button>
+        </span>
+      </div>`).join(""):`<div class="hintline">${S["ka.noRows"]}</div>`}</div>`;
+  $$("#kayDet [data-ses]").forEach(b=>b.onclick=()=>
+    dinlet(`/api/kayit/${encodeURIComponent(o.ad)}/ses/${encodeURIComponent(b.dataset.ses)}`,b));
+  $$("#kayDet [data-yanlis]").forEach(b=>b.onclick=async()=>{
+    const dogru=prompt(S["ka.whatSaid"], b.dataset.m);
+    if(!dogru||dogru.trim()===b.dataset.m)return;
+    const r=await api("/api/stt/duzeltme",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({oturum:o.ad,satir:+b.dataset.yanlis,duyulan:b.dataset.m,
+        dogru:dogru.trim(),ses:b.dataset.s})});
+    tost(S.f("ka.hintSaved",{n:r.ipucu_uzunluk}));
+    b.textContent=S["ka.fixed"]; b.disabled=true; sttDurum();
+  });
+  $("#kayHavuz").onclick=async()=>{
+    if(!confirm(S.f("ka.addPool",{n:o.efecan})))return;
+    const r=await api(`/api/kayit/${encodeURIComponent(o.ad)}/havuza-ekle`,{method:"POST"});
+    tost(r.eklendi+" replik eklendi · havuz "+r.havuz);
+  };
+}
+$("#kayEfecan")&&($("#kayEfecan").onchange=()=>seciliOturum&&kayitAc(seciliOturum));
+
+
+/* ---------- STT durumu: hangi kelimeler kaciriliyor ---------- */
+async function sttDurum(){
+  const el=$("#sttKutu"); if(!el)return;
+  const d=await api("/api/stt/durum");
+  el.innerHTML=`
+    <div class="row" style="gap:14px;flex-wrap:wrap;margin-bottom:8px">
+      <span><b style="color:var(--air)">${d.toplam}</b> ${S["ka.corrections"]}</span>
+      <span><b>${d.ipucu.length}</b> ${S["ka.hintChars"]}</span>
+    </div>
+    ${d.kacirilan.length?`<div class="hintline" style="margin-top:0">${S["ka.missed"]}</div>
+    <div class="padl" style="margin-top:6px">${d.kacirilan.map(k=>
+      `<span class="pad1" style="cursor:default"><b>${esc(k.kelime)}</b>
+       <span class="tk">×${k.n}</span></span>`).join("")}</div>`
+    :`<div class="hintline" style="margin-top:0">${S["ka.noFix"]}</div>`}
+    <details style="margin-top:10px"><summary class="hintline" style="cursor:pointer">
+      ${S["ka.hintNow"]}</summary>
+      <pre class="prompt" style="margin-top:6px;max-height:130px">${esc(d.ipucu)}</pre></details>`;
+}
+
+
+/* Dil degisince acik olan her sey yeniden cizilir; sekme degistirmeden
+   panelin tamami dil degistirsin diye. */
+function hepsiniCiz(){
+  ceviriUygula();
+  try{ durumYukle(); kanalYukle(); padYukle(); ayarYukle();
+       maliyetYukle(); videoYukle(); sahneDurumCiz(); kayitYukle();
+  }catch(e){ /* acilistan once cagrilirsa sorun degil */ }
+}
+
+$("#dilBtn").addEventListener("click",()=>dilDegistir(dil==="tr"?"en":"tr"));
+ceviriUygula();
+
+</script>
+</body>
+</html>

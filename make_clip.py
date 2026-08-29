@@ -2,7 +2,7 @@
 ElevenLabs Instant Voice Clone için ~2 dakikalık temiz örnek üretir.
 
 Kullanım:
-  .venv\\Scripts\\python make_clip.py kayitlar\\3-efecan3132.flac [hedef_saniye=120]
+  .venv\\Scripts\\python make_clip.py kayitlar\\1-kisi.flac [hedef_saniye=120]
 Çıktı:
   kayitlar\\efecan_clone_sample.wav  (44.1 kHz mono)
   kayitlar\\efecan_clone_sample.txt  (seçilen parçaların zamanları, transkriptle karşılaştırmak için)

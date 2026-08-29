@@ -6,13 +6,19 @@ Konuşma -> yazı. İki arka uç:
 import io
 import os
 import re
+import subprocess
 import wave
 import numpy as np
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(override=True)   # .env sistemdeki ortam değişkenlerini ezsin
 BACKEND = os.getenv("STT_BACKEND", "groq")
 GROQ_MODEL = os.getenv("GROQ_WHISPER_MODEL", "whisper-large-v3-turbo")
+# 5 sn ses ham WAV'da 156 KB, opus'ta 17 KB. Normal bağlantıda kazanç küçük
+# (0.33 -> 0.26 sn), ama hat yavaşladığında ya da mobil bağlantıda fark açılıyor.
+UPLOAD = os.getenv("GROQ_UPLOAD_FORMAT", "opus")        # opus | flac | wav
+OPUS_KBPS = os.getenv("GROQ_OPUS_KBPS", "32k")
+FFMPEG = os.getenv("FFMPEG_PATH", "ffmpeg")
 # Whisper'a "bu kelimeler geçebilir" ipucu; isimleri ve argoyu doğru yazmasına yardım eder
 PROMPT = os.getenv("STT_PROMPT", "Halit, Efecan, Efe, Taner, Tenur, Mustafa, Musti, Kafa, Sude, CS, Rocket League, amk, lan, olm")
 
@@ -41,11 +47,39 @@ def _pcm_to_wav_bytes(audio16k: np.ndarray) -> bytes:
     return buf.getvalue()
 
 
+def _encode(audio16k: np.ndarray) -> tuple[bytes, str]:
+    """Yüklemeden önce sıkıştır. ffmpeg/soundfile yoksa sessizce WAV'a düşer."""
+    wav = _pcm_to_wav_bytes(audio16k)
+    if UPLOAD == "opus":
+        try:
+            r = subprocess.run(
+                [FFMPEG, "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
+                 "-c:a", "libopus", "-b:a", OPUS_KBPS, "-ac", "1", "-f", "ogg", "pipe:1"],
+                input=wav, capture_output=True, timeout=15)
+            if r.returncode == 0 and r.stdout:
+                return r.stdout, "utt.ogg"
+        except Exception:
+            pass
+    if UPLOAD in ("opus", "flac"):
+        try:
+            import soundfile as sf
+            buf = io.BytesIO()
+            sf.write(buf, audio16k, 16000, format="FLAC")
+            return buf.getvalue(), "utt.flac"
+        except Exception:
+            pass
+    return wav, "utt.wav"
+
+
 def _client():
     global _groq
     if _groq is None:
-        from groq import Groq
-        _groq = Groq()
+        import httpx
+        from groq import Groq, DefaultHttpxClient
+        # bkz. brain.py: httpx varsayilani 5 sn, konusma arasinda baglanti kopuyor
+        _groq = Groq(http_client=DefaultHttpxClient(
+            limits=httpx.Limits(max_keepalive_connections=10, max_connections=50,
+                                keepalive_expiry=300.0)))
     return _groq
 
 
@@ -53,19 +87,27 @@ def _seg_get(s, k):
     return s[k] if isinstance(s, dict) else getattr(s, k)
 
 
-def transcribe_array(audio16k: np.ndarray) -> str:
-    """16 kHz mono float32 numpy -> metin"""
+def warmup() -> None:
+    """TCP+TLS'i onceden acar. models.list() ucretsizdir; ses gondermeden baglanti isinir."""
+    if BACKEND != "groq":
+        return
+    _client().models.list()
+
+
+def transcribe_array(audio16k: np.ndarray, hint: str = "") -> str:
+    """16 kHz mono float32 numpy -> metin. hint = son konuşulanlar (Whisper doğruluğunu artırır)."""
     if BACKEND == "groq":
-        return transcribe_bytes(_pcm_to_wav_bytes(audio16k), "utt.wav")
-    return _local_transcribe(audio16k)
+        data, name = _encode(audio16k)
+        return transcribe_bytes(data, name, hint)
+    return _local_transcribe(audio16k, hint)
 
 
-def transcribe_bytes(data: bytes, filename: str = "audio.wav") -> str:
+def transcribe_bytes(data: bytes, filename: str = "audio.wav", hint: str = "") -> str:
     r = _client().audio.transcriptions.create(
         file=(filename, data),
         model=GROQ_MODEL,
         language="tr",
-        prompt=PROMPT,
+        prompt=(ipucu() + " " + hint).strip()[-880:],   # Whisper prompt sınırı ~224 token
         response_format="verbose_json",
         temperature=0.0,
     )
@@ -87,7 +129,7 @@ def transcribe_file_segments(path: str) -> list[dict]:
             file=(os.path.basename(path), f.read()),
             model=GROQ_MODEL,
             language="tr",
-            prompt=PROMPT,
+            prompt=ipucu(),
             response_format="verbose_json",
             temperature=0.0,
         )
@@ -100,7 +142,7 @@ def transcribe_file_segments(path: str) -> list[dict]:
     return out
 
 
-def _local_transcribe(audio16k: np.ndarray) -> str:
+def _local_transcribe(audio16k: np.ndarray, hint: str = "") -> str:
     global _local
     if _local is None:
         from faster_whisper import WhisperModel
@@ -108,5 +150,109 @@ def _local_transcribe(audio16k: np.ndarray) -> str:
                               device=os.getenv("WHISPER_DEVICE", "cpu"),
                               compute_type=os.getenv("WHISPER_COMPUTE", "int8"))
     segments, _ = _local.transcribe(audio16k, language="tr", beam_size=1, vad_filter=True,
-                                    condition_on_previous_text=False, initial_prompt=PROMPT)
+                                    condition_on_previous_text=False,
+                                    initial_prompt=(ipucu() + " " + hint).strip()[-880:])
     return clean_text(" ".join(s.text.strip() for s in segments))
+
+
+# ==========================================================================
+#  Whisper ipucu (prompt) — tanima kalitesini en cok etkileyen tek ayar
+#
+#  Whisper'a "bu seste su kelimeler gecebilir" diye verilen liste, ozel isim ve
+#  argonun dogru yazilmasini saglar. Elle yazilmis 15 kelimelik liste yerine
+#  asil kelime dagarcigini KENDI kayitlarindan cikariyoruz: ornek havuzu +
+#  panelden girilen duzeltmeler.
+#
+#  Sinir ~224 token; o yuzden en ayirt edici kelimeler oncelikli.
+# ==========================================================================
+
+# Turkce'de zaten cok yaygin olan, Whisper'in zaten bildigi kelimeler — bunlari
+# ipucuna koymak yer israfi olur.
+YAYGIN = set("""
+bir bu su ne ya lan da de ki mi mu mi̇ ben sen o biz siz onlar var yok icin gibi
+ama ve veya ile cok az daha en hep hic her sey seyi seyler oldu olur olacak
+diye dedi diyor demek yap yapti yapiyor gel geldi gidiyor git bak bana sana ona
+bende sende evet hayir tamam iyi kotu simdi sonra once zaman gun gece sabah
+anla anladim biliyorum bilmiyorum galiba herhalde yani zaten iste falan filan
+""".split())
+
+_ipucu_onbellek: tuple[float, str] | None = None
+
+
+def _kelimeler(metin: str):
+    return re.findall(r"[A-Za-zÇĞİÖŞÜçğıöşü][\wçğıöşüÇĞİÖŞÜ']{2,}", metin or "")
+
+
+def ipucu_uret(sinir: int = 700) -> str:
+    """Ornek havuzu + duzeltmelerden Whisper ipucu metni uretir.
+
+    Oncelik sirasi:
+      1. Isimler (NAME_MAP, EFECAN_NAMES) — en cok yanlis yazilanlar
+      2. Duzeltmelerde gecen kelimeler — bunlar zaten yanlis duyuldugu kanitlanmis
+      3. Havuzda 2+ kez gecen, yaygin olmayan kelimeler
+    """
+    import collections
+    import json as _json
+    from pathlib import Path as _P
+
+    kok = _P(__file__).parent
+    oncelikli: list[str] = []
+
+    for anahtar in ("NAME_MAP", "EFECAN_NAMES"):
+        ham = os.getenv(anahtar, "")
+        for parca in ham.split(","):
+            for ad in parca.split("="):
+                ad = ad.strip()
+                if len(ad) > 1 and ad.lower() not in {x.lower() for x in oncelikli}:
+                    oncelikli.append(ad)
+
+    # panelden girilen duzeltmeler: yanlis duyuldugu kanitlanmis kelimeler
+    try:
+        import depo
+        for r in depo.oku("SELECT dogru FROM stt_duzeltme ORDER BY id DESC LIMIT 300"):
+            for k in _kelimeler(r["dogru"]):
+                if k.lower() not in YAYGIN and k not in oncelikli:
+                    oncelikli.append(k)
+    except Exception:
+        pass
+
+    sayac: collections.Counter = collections.Counter()
+    try:
+        havuz = _json.loads((kok / "persona" / "ornek_havuzu.json").read_text(encoding="utf-8"))
+        for e in havuz:
+            for metin in [e.get("reply", "")] + list(e.get("ctx", [])):
+                for k in _kelimeler(metin):
+                    if k.lower() not in YAYGIN:
+                        sayac[k] += 1
+    except Exception:
+        pass
+
+    out, gorulen = [], set()
+    for k in oncelikli + [k for k, n in sayac.most_common() if n >= 2]:
+        a = k.lower()
+        if a in gorulen:
+            continue
+        gorulen.add(a)
+        out.append(k)
+        if len(", ".join(out)) > sinir:
+            break
+    return ", ".join(out)
+
+
+def ipucu(taze: bool = False) -> str:
+    """Uretilmis ipucu (5 dakika onbellekli). STT_PROMPT elle yazilmissa o kazanir."""
+    global _ipucu_onbellek
+    elle = os.getenv("STT_PROMPT", "").strip()
+    if elle and os.getenv("STT_PROMPT_OTOMATIK", "1") != "1":
+        return elle
+    import time as _t
+    if not taze and _ipucu_onbellek and _t.time() - _ipucu_onbellek[0] < 300:
+        return _ipucu_onbellek[1]
+    try:
+        u = ipucu_uret()
+    except Exception:
+        u = elle or PROMPT
+    if elle:
+        u = (elle + ", " + u)[:900]
+    _ipucu_onbellek = (_t.time(), u)
+    return u

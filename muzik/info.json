@@ -1,0 +1,194 @@
+[
+ {
+  "file": "Ananı sikiyim.mp3",
+  "key": "Ananı_sikiyim",
+  "ham": 1.68,
+  "sure": 1.42,
+  "hz": 225.0,
+  "midi": 57.4
+ },
+ {
+  "file": "Aynen.mp3",
+  "key": "Aynen",
+  "ham": 2.28,
+  "sure": 2.28,
+  "hz": 191.7,
+  "midi": 54.6
+ },
+ {
+  "file": "Bak..mp3",
+  "key": "Bak",
+  "ham": 1.28,
+  "sure": 0.59,
+  "hz": 256.4,
+  "midi": 59.7
+ },
+ {
+  "file": "Ben oyundan çıkıyorum ya..mp3",
+  "key": "Ben_oyundan_çıkıyorum_ya",
+  "ham": 2.44,
+  "sure": 1.15,
+  "hz": 169.6,
+  "midi": 52.5
+ },
+ {
+  "file": "Bir daha.mp3",
+  "key": "Bir_daha",
+  "ham": 1.94,
+  "sure": 1.91,
+  "hz": 221.6,
+  "midi": 57.1
+ },
+ {
+  "file": "Bir sus_.mp3",
+  "key": "Bir_sus_",
+  "ham": 0.94,
+  "sure": 0.52,
+  "hz": 373.7,
+  "midi": 66.2
+ },
+ {
+  "file": "Bizim evde kalamayız.mp3",
+  "key": "Bizim_evde_kalamayız",
+  "ham": 1.5,
+  "sure": 1.5,
+  "hz": 220.5,
+  "midi": 57.0
+ },
+ {
+  "file": "Bu kim_.mp3",
+  "key": "Bu_kim_",
+  "ham": 1.28,
+  "sure": 0.91,
+  "hz": 272.2,
+  "midi": 60.7
+ },
+ {
+  "file": "Gel lan buraya.mp3",
+  "key": "Gel_lan_buraya",
+  "ham": 1.28,
+  "sure": 1.28,
+  "hz": 253.4,
+  "midi": 59.5
+ },
+ {
+  "file": "Hayır.mp3",
+  "key": "Hayır",
+  "ham": 1.28,
+  "sure": 0.47,
+  "hz": 154.7,
+  "midi": 50.9
+ },
+ {
+  "file": "Kaka.mp3",
+  "key": "Kaka",
+  "ham": 1.66,
+  "sure": 1.38,
+  "hz": 341.9,
+  "midi": 64.6
+ },
+ {
+  "file": "Kanka.mp3",
+  "key": "Kanka",
+  "ham": 1.66,
+  "sure": 0.63,
+  "hz": 279.1,
+  "midi": 61.1
+ },
+ {
+  "file": "Lan_.mp3",
+  "key": "Lan_",
+  "ham": 0.98,
+  "sure": 0.76,
+  "hz": 294.0,
+  "midi": 62.0
+ },
+ {
+  "file": "Mustafa.mp3",
+  "key": "Mustafa",
+  "ham": 1.8,
+  "sure": 1.42,
+  "hz": 319.6,
+  "midi": 63.5
+ },
+ {
+  "file": "N_abiyo_.mp3",
+  "key": "N_abiyo_",
+  "ham": 1.84,
+  "sure": 0.66,
+  "hz": 229.7,
+  "midi": 57.7
+ },
+ {
+  "file": "Ne yapıyorsun_.mp3",
+  "key": "Ne_yapıyorsun_",
+  "ham": 1.28,
+  "sure": 0.71,
+  "hz": 239.7,
+  "midi": 58.5
+ },
+ {
+  "file": "Orbe.mp3",
+  "key": "Orbe",
+  "ham": 1.16,
+  "sure": 1.16,
+  "hz": 341.9,
+  "midi": 64.6
+ },
+ {
+  "file": "Orospi çocuğu.mp3",
+  "key": "Orospi_çocuğu",
+  "ham": 2.34,
+  "sure": 1.01,
+  "hz": 168.3,
+  "midi": 52.4
+ },
+ {
+  "file": "SOLDERBOY.mp3",
+  "key": "SOLDERBOY",
+  "ham": 2.6,
+  "sure": 1.6,
+  "hz": 326.7,
+  "midi": 63.8
+ },
+ {
+  "file": "Soktum.mp3",
+  "key": "Soktum",
+  "ham": 2.28,
+  "sure": 2.28,
+  "hz": 209.0,
+  "midi": 56.1
+ },
+ {
+  "file": "Sus lan.mp3",
+  "key": "Sus_lan",
+  "ham": 1.8,
+  "sure": 0.6,
+  "hz": 174.3,
+  "midi": 53.0
+ },
+ {
+  "file": "Tamam ya.mp3",
+  "key": "Tamam_ya",
+  "ham": 2.18,
+  "sure": 0.97,
+  "hz": 253.4,
+  "midi": 59.5
+ },
+ {
+  "file": "YAAA_.mp3",
+  "key": "YAAA_",
+  "ham": 1.16,
+  "sure": 1.16,
+  "hz": 265.7,
+  "midi": 60.3
+ },
+ {
+  "file": "Yok ki.mp3",
+  "key": "Yok_ki",
+  "ham": 1.78,
+  "sure": 0.55,
+  "hz": 253.4,
+  "midi": 59.5
+ }
+]
