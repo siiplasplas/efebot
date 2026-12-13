@@ -87,6 +87,89 @@ def _seg_get(s, k):
     return s[k] if isinstance(s, dict) else getattr(s, k)
 
 
+_eleven_stt = None
+
+
+def _eleven_transcribe(audio16k: np.ndarray) -> str:
+    """ElevenLabs Scribe (toplu istek). Groq anahtari gerekmez."""
+    global _eleven_stt
+    import httpx
+    if _eleven_stt is None:
+        _eleven_stt = httpx.Client(timeout=30.0, limits=httpx.Limits(keepalive_expiry=300.0))
+    data, name = _encode(audio16k)
+    r = _eleven_stt.post(
+        "https://api.elevenlabs.io/v1/speech-to-text",
+        headers={"xi-api-key": os.getenv("ELEVENLABS_API_KEY", "")},
+        data={"model_id": os.getenv("ELEVEN_STT_MODEL", "scribe_v2"), "language_code": "tr",
+              "tag_audio_events": "false", "temperature": "0"},
+        files={"file": (name, data)},
+    )
+    r.raise_for_status()
+    return clean_text(r.json().get("text", ""))
+
+
+def transcribe_pcm48(pcm: bytes, terimler: list[str] | None = None, kaydet: bool = True) -> str:
+    """Discord'un 48 kHz stereo PCM'ini kayipsiz (48 kHz mono WAV) ElevenLabs'a yollar.
+    Eski yol 16 kHz'e kaba ortalamayla indirip bir de opus'a sikistiriyordu: kelimeler bozuluyordu."""
+    global _eleven_stt
+    import httpx, io, wave
+    a = np.frombuffer(pcm[: len(pcm) - len(pcm) % 4], dtype=np.int16).reshape(-1, 2).astype(np.float32).mean(axis=1)
+    tepe = float(np.abs(a).max()) if len(a) else 0.0
+    if 0 < tepe < 20000:                      # sessiz konusani yukselt
+        a = a * min(4.0, 26000.0 / tepe)
+    # basa/sona 0,5 sn sessizlik: kisa cumlelerde ilk/son hece kayboluyordu (okuma testi: tam dogru 20 -> 26 / 50)
+    z = np.zeros(24000, dtype=np.float32)
+    a = np.concatenate([z, a, z])
+    b = io.BytesIO()
+    with wave.open(b, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000)
+        w.writeframes(np.clip(a, -32768, 32767).astype(np.int16).tobytes())
+    if _eleven_stt is None:
+        _eleven_stt = httpx.Client(timeout=30.0, limits=httpx.Limits(keepalive_expiry=300.0))
+    if BACKEND == "openai":
+        # OpenAI gpt-transcribe: 8 klipte gpt-4o-transcribe'dan belirgin iyi (11.12). Terimler ipucu olarak gider.
+        r = _eleven_stt.post(
+            "https://api.openai.com/v1/audio/transcriptions",
+            headers={"Authorization": "Bearer " + os.getenv("OPENAI_API_KEY", "")},
+            data={"model": os.getenv("OPENAI_STT_MODEL", "gpt-transcribe"), "language": "tr",
+                  **({"prompt": "Discord sesli sohbet, Türkçe argo. Geçebilecek adlar: " + ", ".join(terimler[:50])}
+                     if terimler else {})},
+            files=[("file", ("utt.wav", b.getvalue(), "audio/wav"))],
+        )
+        r.raise_for_status()
+        metin = clean_text(r.json().get("text", ""))
+        if metin and terimler and re.search(r"Geçebilecek adlar|Discord sesli sohbet", metin):   # ipucunu geri okuduysa
+            return transcribe_pcm48(pcm, None, kaydet)
+        return metin
+    r = _eleven_stt.post(
+        "https://api.elevenlabs.io/v1/speech-to-text",
+        headers={"xi-api-key": os.getenv("ELEVENLABS_API_KEY", "")},
+        data={"model_id": os.getenv("ELEVEN_STT_MODEL", "scribe_v2"), "language_code": "tr",
+              "tag_audio_events": "false", "temperature": "0"},
+        files=[("file", ("utt.wav", b.getvalue(), "audio/wav"))] +
+              [("keyterms", (None, t)) for t in (terimler or [])[:50]],
+    )
+    if r.status_code == 400 and terimler:      # bir terim reddedildiyse terimsiz dene
+        return transcribe_pcm48(pcm, None, kaydet)
+    r.raise_for_status()
+    metin = clean_text(r.json().get("text", ""))
+    if not metin and terimler:                 # terimler yuzunden bos donduyse terimsiz bir daha dene
+        return transcribe_pcm48(pcm, None, kaydet)
+    if not kaydet:
+        return metin
+    try:                                        # son 300 cumle: yanlis anlamayi incelemek icin (test seti)
+        import pathlib, time as _t
+        # Temp gunluk temizlikte siliniyor; proje icinde (gitignore'daki kayitlar/) en fazla 300 klip tut
+        d = pathlib.Path(__file__).resolve().parent / "kayitlar" / "stt"
+        d.mkdir(parents=True, exist_ok=True)
+        for f in sorted(d.glob("*.wav"))[:-300]:
+            f.unlink(missing_ok=True)
+        (d / f"{_t.strftime('%Y%m%d_%H%M%S')}_{re.sub(r'[^0-9A-Za-z]+', '_', metin)[:40]}.wav").write_bytes(b.getvalue())
+    except Exception:
+        pass
+    return metin
+
+
 def warmup() -> None:
     """TCP+TLS'i onceden acar. models.list() ucretsizdir; ses gondermeden baglanti isinir."""
     if BACKEND != "groq":
@@ -96,6 +179,8 @@ def warmup() -> None:
 
 def transcribe_array(audio16k: np.ndarray, hint: str = "") -> str:
     """16 kHz mono float32 numpy -> metin. hint = son konuşulanlar (Whisper doğruluğunu artırır)."""
+    if BACKEND == "eleven":
+        return _eleven_transcribe(audio16k)
     if BACKEND == "groq":
         data, name = _encode(audio16k)
         return transcribe_bytes(data, name, hint)

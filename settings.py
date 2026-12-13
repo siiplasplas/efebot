@@ -63,7 +63,7 @@ SEMA: list[Ayar] = [
 
     # ---- beyin ------------------------------------------------------------
     Ayar("ANTHROPIC_MODEL", "secim", "claude-sonnet-5", "beyin", "Model",
-         "Cevabı üreten model.", secenekler=["claude-opus-5", "claude-sonnet-5", "claude-haiku-4-5"]),
+         "Cevabı üreten model.", secenekler=["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5", "claude-haiku-4-5"]),
     Ayar("CLAUDE_EFFORT", "secim", "low", "beyin", "Düşünme derinliği",
          "Yüksek değer daha çok düşünme token'ı harcar; ölçümde kaliteye belirgin katkısı çıkmadı.",
          secenekler=["low", "medium", "high", "xhigh", "max"]),

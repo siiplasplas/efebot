@@ -25,3 +25,4 @@ faster-whisper
 # Only for screenshots.py, which drives headless Chrome over the DevTools
 # Protocol to regenerate the images in the README
 websockets
+python-multipart

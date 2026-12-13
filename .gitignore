@@ -52,3 +52,6 @@ muzik/olc*.py
 
 # eski tasarim maketi - canli arayuz panel_ui.html
 panel_tasarim.html
+
+# trol sesleri (buyuk ham ses)
+audio/*.pcm
